@@ -1,6 +1,6 @@
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Instagram, Mail, MessageCircle, MapPin, Phone } from 'lucide-react';
-import logo from '@/assets/logo.png';
+import logo from '@/assets/logo-web.png';
 
 export function Footer() {
   const { t } = useLanguage();
@@ -62,8 +62,9 @@ export function Footer() {
               {[
                 { id: 'accommodation', pt: 'Hospedagem', en: 'Accommodation', es: 'Alojamiento', fr: 'Hébergement' },
                 { id: 'itinerary', pt: 'Roteiro', en: 'Itinerary', es: 'Itinerario', fr: 'Itinéraire' },
-                { id: 'gallery', pt: 'Galeria', en: 'Gallery', es: 'Galería', fr: 'Galerie' },
+                { id: 'extras', pt: 'Opcionais', en: 'Extras', es: 'Opcionales', fr: 'Options' },
                 { id: 'packages', pt: 'Pacotes & Valores', en: 'Packages & Prices', es: 'Paquetes y Precios', fr: 'Forfaits & Tarifs' },
+                { id: 'gallery', pt: 'Galeria', en: 'Gallery', es: 'Galería', fr: 'Galerie' },
                 { id: 'contact', pt: 'Contato', en: 'Contact', es: 'Contacto', fr: 'Contact' },
               ].map(item => (
                 <li key={item.id}>
@@ -111,7 +112,7 @@ export function Footer() {
         {/* Divider */}
         <div className="border-t border-white/10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-white/30 text-xs">
-            © 2025 The Best of Angra.{' '}
+            © {new Date().getFullYear()} The Best of Angra.{' '}
             {t('Todos os direitos reservados.', 'All rights reserved.', 'Todos los derechos reservados.', 'Tous droits réservés.')}
           </p>
           <p className="text-white/20 text-xs">

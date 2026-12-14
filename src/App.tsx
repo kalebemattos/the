@@ -3,28 +3,32 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { lazy, Suspense } from "react";
 
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 
 import { AuthProvider } from "./contexts/AuthContext";
-import { AdminLayout } from "./components/admin/AdminLayout";
 
-import AdminLogin from "./pages/admin/Login";
-import AdminDashboard from "./pages/admin/Dashboard";
-import AdminPDV from "./pages/admin/PDV";
-import AdminGalleries from "./pages/admin/Galleries";
-import AdminUsers from "./pages/admin/Users";
-import AdminClients from "./pages/admin/Clients";
-import AdminBookings from "./pages/admin/Bookings";
-import AdminContacts from "./pages/admin/Contacts";
-import AdminSettings from "./pages/admin/Settings";
+const AdminLogin = lazy(() => import("./pages/admin/Login"));
+const AdminDashboard = lazy(() => import("./pages/admin/Dashboard"));
+const AdminPDV = lazy(() => import("./pages/admin/PDV"));
+const AdminGalleries = lazy(() => import("./pages/admin/Galleries"));
+const AdminUsers = lazy(() => import("./pages/admin/Users"));
+const AdminClients = lazy(() => import("./pages/admin/Clients"));
+const AdminBookings = lazy(() => import("./pages/admin/Bookings"));
+const AdminContacts = lazy(() => import("./pages/admin/Contacts"));
+const AdminSettings = lazy(() => import("./pages/admin/Settings"));
 
-import ForgotPassword from "./pages/admin/ForgotPassword";
-import ResetPassword from "./pages/admin/ResetPassword";
+const ForgotPassword = lazy(() => import("./pages/admin/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/admin/ResetPassword"));
 
-import ClientLogin from "./pages/client/Login";
-import ClientDashboard from "./pages/client/Dashboard";
+const ClientLogin = lazy(() => import("./pages/client/Login"));
+const ClientDashboard = lazy(() => import("./pages/client/Dashboard"));
+
+const AdminLayout = lazy(() =>
+  import("./components/admin/AdminLayout").then((m) => ({ default: m.AdminLayout }))
+);
 
 const queryClient = new QueryClient();
 
@@ -35,6 +39,7 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <Suspense fallback={<div className="min-h-screen" />}>
           <Routes>
             {/* Site comum */}
             <Route path="/" element={<Index />} />
@@ -65,6 +70,7 @@ const App = () => (
             {/* Not found */}
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
         </BrowserRouter>
       </AuthProvider>
     </TooltipProvider>

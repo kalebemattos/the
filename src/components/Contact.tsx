@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -17,27 +17,39 @@ export function Contact() {
     message: '',
   });
   const [submitting, setSubmitting] = useState(false);
+  // On mobile, hide the floating buttons while the booking wizard is on screen,
+  // so they don't cover its buttons
+  const [packagesVisible, setPackagesVisible] = useState(false);
+
+  useEffect(() => {
+    const el = document.getElementById('packages');
+    if (!el) return;
+    const obs = new IntersectionObserver(([entry]) => setPackagesVisible(entry.isIntersecting), { threshold: 0.05 });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
 
-    // Save to Supabase contacts table
-    try {
-      await supabase.from('contacts').insert({
-        name: formData.name,
-        email: formData.email || null,
-        phone: formData.phone || null,
-        message: formData.message || null,
-        status: 'new',
-      });
-    } catch {
-      // silently ignore — still open WhatsApp
-    }
-
+    // Open WhatsApp right away, still inside the click: Safari/iPhone blocks
+    // windows opened after an await.
     const msg = `${t('Nome', 'Name', 'Nombre', 'Nom')}: ${formData.name}\n${t('Email', 'Email', 'Correo', 'Email')}: ${formData.email}\n${formData.phone ? 'Tel: ' + formData.phone + '\n' : ''}${t('Mensagem', 'Message', 'Mensaje', 'Message')}: ${formData.message}`;
     const whatsappUrl = `https://wa.me/5524999999999?text=${encodeURIComponent(msg)}`;
-    window.open(whatsappUrl, '_blank');
+    const win = window.open(whatsappUrl, '_blank');
+    const data = { ...formData };
+
+    // Save to Supabase contacts table (supabase-js returns errors, it doesn't throw)
+    const { error } = await supabase.from('contacts').insert({
+      name: data.name,
+      email: data.email || null,
+      phone: data.phone || null,
+      message: data.message || null,
+      status: 'new',
+    });
+    if (error) console.error('Erro ao salvar contato:', error);
+
     toast.success(
       t(
         'Redirecionando para WhatsApp...',
@@ -49,6 +61,9 @@ export function Contact() {
 
     setFormData({ name: '', email: '', phone: '', message: '' });
     setSubmitting(false);
+
+    // Popup blocked: go to WhatsApp in this tab instead
+    if (!win) window.location.href = whatsappUrl;
   };
 
   const openWhatsApp = () => {
@@ -199,12 +214,11 @@ export function Contact() {
       </div>
 
       {/* Floating Action Buttons */}
-      <div className="fixed bottom-6 right-6 flex flex-col gap-3 z-50">
+      <div className={`fixed bottom-6 right-6 flex-col gap-3 z-50 ${packagesVisible ? 'hidden lg:flex' : 'flex'}`}>
         {/* Instagram */}
         <button
           onClick={() => window.open('https://www.instagram.com/the.best.of.angra/', '_blank')}
-          className="bg-gradient-to-br from-[#833ab4] via-[#fd1d1d] to-[#fcb045] hover:opacity-90 text-white p-3 rounded-full shadow-2xl hover:scale-110 transition-all animate-bounce"
-          style={{ animationDelay: '0.15s' }}
+          className="bg-gradient-to-br from-[#833ab4] via-[#fd1d1d] to-[#fcb045] hover:opacity-90 text-white p-3 rounded-full shadow-2xl hover:scale-110 transition-all"
           aria-label="Instagram"
         >
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6">
@@ -215,7 +229,7 @@ export function Contact() {
         {/* WhatsApp */}
         <button
           onClick={openWhatsApp}
-          className="bg-[#25D366] hover:bg-[#20BA5A] text-white p-3 rounded-full shadow-2xl hover:scale-110 transition-all animate-bounce"
+          className="bg-[#25D366] hover:bg-[#20BA5A] text-white p-3 rounded-full shadow-2xl hover:scale-110 transition-all"
           aria-label="WhatsApp"
         >
           <MessageCircle className="w-6 h-6" />

@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
-import logo from '@/assets/logo.png';
+import logo from '@/assets/logo-web.png';
 
 export function AdminLayout() {
   const { user, loading, isAdminOrOperator, signOut } = useAuth();
