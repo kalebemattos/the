@@ -1,4 +1,5 @@
 import { LanguageProvider } from '@/contexts/LanguageContext';
+import { SiteHeader } from '@/components/SiteHeader';
 import { Hero } from '@/components/Hero';
 import { Accommodation } from '@/components/Accommodation';
 import { Itinerary } from '@/components/Itinerary';
@@ -12,6 +13,7 @@ const Index = () => {
   return (
     <LanguageProvider>
       <div className="min-h-screen">
+        <SiteHeader />
         <Hero />
         <Accommodation />
         <Itinerary />

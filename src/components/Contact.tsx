@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Reveal } from './Reveal';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { MessageCircle, Mail, MapPin, Phone } from 'lucide-react';
+import { MessageCircle, Mail, MapPin, Phone, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -20,6 +20,15 @@ export function Contact() {
   // On mobile, hide the floating buttons while the booking wizard is on screen,
   // so they don't cover its buttons
   const [packagesVisible, setPackagesVisible] = useState(false);
+  // Also hidden over the hero, where they would cover its buttons
+  const [pastHero, setPastHero] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setPastHero(window.scrollY > window.innerHeight * 0.6);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     const el = document.getElementById('packages');
@@ -71,150 +80,107 @@ export function Contact() {
   };
 
   return (
-    <section id="contact" className="py-20 bg-background">
-      <div className="container mx-auto px-4">
-        <div className="text-center mb-16 animate-fade-in-up">
-          <div className="flex items-center justify-center gap-3 mb-4">
-            <span className="text-primary text-2xl">■</span>
-            <h2 className="section-title">
-              {t('Contato', 'Contact', 'Contacto', 'Contact')}
+    <section id="contact" className="bg-muted py-24 md:py-32">
+      <div className="container">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+          {/* Invitation panel */}
+          <Reveal className="relative isolate flex min-h-[32rem] flex-col justify-between gap-10 overflow-hidden rounded-3xl bg-abyss p-7 text-white md:p-12">
+            <img
+              src="/videos/hero-botinas-desktop.jpg"
+              alt=""
+              loading="lazy"
+              className="absolute inset-0 -z-10 h-full w-full object-cover opacity-60"
+            />
+            <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-abyss via-abyss/70 to-abyss/20" />
+
+            <h2 className="max-w-lg font-display text-[clamp(2.25rem,4.4vw,3.75rem)] font-extrabold leading-[1] tracking-[-0.03em]">
+              {t('Vamos planejar sua viagem?', "Let's plan your trip", '¿Planeamos tu viaje?', 'On prépare votre voyage ?')}
             </h2>
-            <span className="text-primary text-2xl">■</span>
-          </div>
-          <p className="section-subtitle">
-            {t(
-              'Entre em contato e comece a planejar sua viagem dos sonhos',
-              'Get in touch and start planning your dream trip',
-              'Ponte en contacto y comienza a planificar tu viaje de ensueño',
-              'Contactez-nous et commencez à planifier votre voyage de rêve'
-            )}
-          </p>
-        </div>
 
-        <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-8">
-          {/* Contact Info */}
-          <div className="space-y-6">
-            <Card className="p-6 border-primary/20 hover-lift">
-              <div className="flex items-start gap-4">
-                <div className="p-3 bg-gradient-ocean rounded-xl">
-                  <Phone className="w-6 h-6 text-white" />
+            <div>
+              <p className="max-w-md text-lg leading-relaxed text-white/80">
+                {t(
+                  'Fale com a nossa equipe pelo WhatsApp ou mande uma mensagem. Respondemos em português, inglês, espanhol e francês.',
+                  'Talk to our team on WhatsApp or send us a message. We reply in Portuguese, English, Spanish and French.',
+                  'Habla con nuestro equipo por WhatsApp o envíanos un mensaje. Respondemos en portugués, inglés, español y francés.',
+                  'Parlez à notre équipe sur WhatsApp ou envoyez-nous un message. Nous répondons en portugais, anglais, espagnol et français.'
+                )}
+              </p>
+              <button type="button" onClick={openWhatsApp} className="btn-sun mt-7">
+                <MessageCircle className="h-5 w-5" aria-hidden="true" />
+                {t('Conversar no WhatsApp', 'Chat on WhatsApp', 'Hablar por WhatsApp', 'Discuter sur WhatsApp')}
+              </button>
+
+              <ul className="mt-10 flex flex-col gap-x-8 gap-y-3.5 border-t border-white/15 pt-7 text-[15px] sm:flex-row sm:flex-wrap">
+                <li className="flex items-start gap-3">
+                  <Phone className="mt-0.5 h-4 w-4 shrink-0 text-secondary" aria-hidden="true" />
+                  <a href="https://wa.me/5524999999999" target="_blank" rel="noopener noreferrer" className="text-white/80 transition-colors hover:text-white">+55 24 99999-9999</a>
+                </li>
+                <li className="flex items-start gap-3">
+                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-secondary" aria-hidden="true" />
+                  <a href="mailto:contato@thebestofangra.com" className="text-white/80 transition-colors hover:text-white">contato@thebestofangra.com</a>
+                </li>
+                <li className="flex items-start gap-3">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-secondary" aria-hidden="true" />
+                  <span className="text-white/80">Angra dos Reis, RJ, Brasil</span>
+                </li>
+              </ul>
+            </div>
+          </Reveal>
+
+          {/* Form */}
+          <Reveal delay={120} className="rounded-3xl bg-background p-7 shadow-card md:p-10">
+            <h3 className="font-display text-2xl font-extrabold tracking-[-0.02em] text-abyss md:text-3xl">
+              {t('Envie uma mensagem', 'Send a message', 'Envía un mensaje', 'Envoyez un message')}
+            </h3>
+            <p className="mt-2 text-[15px] text-muted-foreground">
+              {t('Ao enviar, abrimos o WhatsApp com sua mensagem pronta.', 'When you send it, WhatsApp opens with your message ready.', 'Al enviarlo, se abre WhatsApp con tu mensaje listo.', "À l'envoi, WhatsApp s'ouvre avec votre message prêt.")}
+            </p>
+
+            <form onSubmit={handleSubmit} className="mt-8 space-y-4">
+              <div>
+                <Label htmlFor="ct-name" className="mb-1.5 block text-sm font-semibold text-abyss">{t('Nome', 'Name', 'Nombre', 'Nom')}</Label>
+                <Input id="ct-name" required autoComplete="name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="h-12 rounded-xl" />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="ct-email" className="mb-1.5 block text-sm font-semibold text-abyss">Email</Label>
+                  <Input id="ct-email" type="email" required autoComplete="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} className="h-12 rounded-xl" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-lg mb-1">
-                    {t('Telefone / WhatsApp', 'Phone / WhatsApp', 'Teléfono / WhatsApp', 'Téléphone / WhatsApp')}
-                  </h3>
-                  <p className="text-muted-foreground">+55 24 99999-9999</p>
+                  <Label htmlFor="ct-phone" className="mb-1.5 block text-sm font-semibold text-abyss">{t('Telefone / WhatsApp', 'Phone / WhatsApp', 'Teléfono / WhatsApp', 'Téléphone / WhatsApp')}</Label>
+                  <Input id="ct-phone" type="tel" autoComplete="tel" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} className="h-12 rounded-xl" />
                 </div>
               </div>
-            </Card>
-
-            <Card className="p-6 border-primary/20 hover-lift">
-              <div className="flex items-start gap-4">
-                <div className="p-3 bg-gradient-ocean rounded-xl">
-                  <Mail className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-lg mb-1">Email</h3>
-                  <p className="text-muted-foreground">contato@thebestofangra.com</p>
-                </div>
-              </div>
-            </Card>
-
-            <Card className="p-6 border-primary/20 hover-lift">
-              <div className="flex items-start gap-4">
-                <div className="p-3 bg-gradient-ocean rounded-xl">
-                  <MapPin className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-lg mb-1">
-                    {t('Localização', 'Location', 'Ubicación', 'Emplacement')}
-                  </h3>
-                  <p className="text-muted-foreground">Angra dos Reis, Rio de Janeiro, Brasil</p>
-                </div>
-              </div>
-            </Card>
-
-            <Button
-              onClick={openWhatsApp}
-              size="lg"
-              className="w-full bg-gradient-ocean text-white hover:opacity-90 py-6 text-lg shadow-elegant"
-            >
-              <MessageCircle className="w-5 h-5 mr-2" />
-              {t('Fale com nossa equipe', 'Contact our team', 'Habla con nuestro equipo', 'Contactez notre équipe')}
-            </Button>
-          </div>
-
-          {/* Contact Form */}
-          <Card className="p-8 border-primary/20">
-            <form onSubmit={handleSubmit} className="space-y-6">
               <div>
-                <label className="block text-sm font-medium mb-2">
-                  {t('Nome', 'Name', 'Nombre', 'Nom')}
-                </label>
-                <Input
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder={t('Seu nome', 'Your name', 'Tu nombre', 'Votre nom')}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium mb-2">Email</label>
-                <Input
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  placeholder={t('seu@email.com', 'your@email.com', 'tu@correo.com', 'votre@email.com')}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium mb-2">
-                  {t('Telefone / WhatsApp', 'Phone / WhatsApp', 'Teléfono / WhatsApp', 'Téléphone / WhatsApp')}
-                </label>
-                <Input
-                  type="tel"
-                  value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  placeholder="+55 00 00000-0000"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium mb-2">
-                  {t('Mensagem', 'Message', 'Mensaje', 'Message')}
-                </label>
+                <Label htmlFor="ct-msg" className="mb-1.5 block text-sm font-semibold text-abyss">{t('Mensagem', 'Message', 'Mensaje', 'Message')}</Label>
                 <Textarea
+                  id="ct-msg"
+                  required
+                  rows={5}
                   value={formData.message}
                   onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                  placeholder={t(
-                    'Conte-nos sobre sua viagem dos sonhos...',
-                    'Tell us about your dream trip...',
-                    'Cuéntanos sobre tu viaje de ensueño...',
-                    'Parlez-nous de votre voyage de rêve...'
-                  )}
-                  rows={5}
-                  required
+                  placeholder={t('Quando pensa em viajar, quantas pessoas e o que gostaria de fazer.', 'When you plan to travel, how many people and what you would like to do.', 'Cuándo piensas viajar, cuántas personas y qué te gustaría hacer.', 'Quand vous pensez voyager, combien de personnes et ce que vous aimeriez faire.')}
+                  className="rounded-xl"
                 />
               </div>
-
-              <Button
+              <button
                 type="submit"
-                size="lg"
                 disabled={submitting}
-                className="w-full bg-primary hover:bg-primary-glow text-white py-6 text-lg"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-abyss px-7 py-4 text-[15px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-primary disabled:opacity-60"
               >
-                {t('Enviar Mensagem', 'Send Message', 'Enviar Mensaje', 'Envoyer le Message')} →
-              </Button>
+                <Send className="h-4 w-4" aria-hidden="true" />
+                {t('Enviar mensagem', 'Send message', 'Enviar mensaje', 'Envoyer le message')}
+              </button>
             </form>
-          </Card>
+          </Reveal>
         </div>
       </div>
 
       {/* Floating Action Buttons */}
-      <div className={`fixed bottom-6 right-6 flex-col gap-3 z-50 ${packagesVisible ? 'hidden lg:flex' : 'flex'}`}>
+      <div
+        className={`fixed bottom-6 right-6 z-50 flex-col gap-3 transition-[opacity,transform] duration-500 ${packagesVisible ? 'hidden lg:flex' : 'flex'} ${pastHero ? 'opacity-100 translate-y-0' : 'pointer-events-none translate-y-4 opacity-0'}`}
+      >
         {/* Instagram */}
         <button
           onClick={() => window.open('https://www.instagram.com/the.best.of.angra/', '_blank')}

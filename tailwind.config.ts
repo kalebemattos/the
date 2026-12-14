@@ -7,13 +7,24 @@ export default {
   theme: {
     container: {
       center: true,
-      padding: "2rem",
+      padding: { DEFAULT: "1.25rem", md: "2rem", lg: "2.5rem" },
       screens: {
         "2xl": "1400px",
       },
     },
     extend: {
+      fontFamily: {
+        display: ['Archivo', 'system-ui', 'sans-serif'],
+        sans: ['Figtree', 'system-ui', 'sans-serif'],
+      },
       colors: {
+        abyss: "hsl(var(--abyss))",
+        sun: {
+          DEFAULT: "hsl(var(--secondary))",
+          dark: "hsl(var(--secondary-dark))",
+        },
+        lagoon: "hsl(var(--accent))",
+        mist: "hsl(var(--muted))",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

@@ -1,84 +1,80 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* The Best of Angra Design System - Tropical Luxury */
+/* The Best of Angra — design system
+   Abyss #072B3F · Atlantic #0B6FA8 · Lagoa #19B3A6 · Sol #FFB627 · Névoa #EEF4F6
+   Display: Archivo (heavy, semi-expanded) · Text/UI: Figtree */
 
 @layer base {
   :root {
-    /* Base colors - Tropical Paradise Theme */
     --background: 0 0% 100%;
-    --foreground: 210 15% 20%;
+    --foreground: 202 80% 14%;
 
     --card: 0 0% 100%;
-    --card-foreground: 210 15% 20%;
+    --card-foreground: 202 80% 14%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 210 15% 20%;
+    --popover-foreground: 202 80% 14%;
 
-    /* Ocean Blue - Primary color */
-    --primary: 200 85% 45%;
+    /* Atlantic — primary */
+    --primary: 202 88% 35%;
     --primary-foreground: 0 0% 100%;
-    --primary-glow: 200 85% 65%;
+    --primary-glow: 202 80% 55%;
 
-    /* Golden Sand - Secondary color */
-    --secondary: 45 85% 65%;
-    --secondary-foreground: 210 15% 20%;
-    --secondary-dark: 45 75% 55%;
+    /* Sol — booking / call to action */
+    --secondary: 40 100% 58%;
+    --secondary-foreground: 202 80% 14%;
+    --secondary-dark: 38 95% 50%;
 
-    /* Emerald Green - Accent color */
-    --accent: 165 70% 45%;
+    /* Lagoa — accent */
+    --accent: 175 76% 40%;
     --accent-foreground: 0 0% 100%;
-    --accent-light: 165 70% 65%;
+    --accent-light: 175 60% 70%;
 
-    --muted: 210 20% 96%;
-    --muted-foreground: 210 15% 45%;
+    /* Névoa */
+    --muted: 195 29% 95%;
+    --muted-foreground: 202 20% 38%;
 
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 210 20% 90%;
-    --input: 210 20% 90%;
-    --ring: 200 85% 45%;
+    --border: 200 22% 88%;
+    --input: 200 22% 88%;
+    --ring: 202 88% 35%;
 
     --radius: 0.75rem;
 
-    /* Custom colors for tropical theme */
-    --ocean-deep: 200 90% 35%;
-    --tropical-teal: 180 70% 50%;
-    --sand-light: 45 90% 85%;
-    --palm-green: 140 60% 40%;
+    --abyss: 202 80% 14%;
+    --ocean-deep: 202 80% 14%;
+    --tropical-teal: 175 76% 40%;
+    --sand-light: 40 100% 90%;
+    --palm-green: 150 45% 32%;
 
-    /* Gradients */
-    --gradient-ocean: linear-gradient(135deg, hsl(200, 85%, 45%), hsl(165, 70%, 45%));
-    --gradient-sunset: linear-gradient(135deg, hsl(45, 85%, 65%), hsl(200, 85%, 45%));
-    --gradient-tropical: linear-gradient(180deg, hsl(165, 70%, 45%), hsl(200, 85%, 45%));
-    --gradient-hero: linear-gradient(180deg, rgba(0,0,0,0.3), rgba(0,0,0,0.5));
+    --gradient-ocean: linear-gradient(135deg, hsl(202 88% 35%), hsl(175 76% 40%));
+    --gradient-sunset: linear-gradient(135deg, hsl(202 80% 14%), hsl(202 88% 30%));
+    --gradient-tropical: linear-gradient(180deg, hsl(175 76% 40%), hsl(202 88% 35%));
+    --gradient-hero: linear-gradient(180deg, rgba(7,43,63,0.25), rgba(7,43,63,0.55));
 
-    /* Shadows */
-    --shadow-elegant: 0 10px 40px -10px hsl(200 85% 45% / 0.3);
-    --shadow-glow: 0 0 60px hsl(200 85% 65% / 0.4);
-    --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.08);
+    --shadow-elegant: 0 18px 40px -18px hsl(202 80% 14% / 0.45);
+    --shadow-glow: 0 0 60px hsl(202 80% 55% / 0.35);
+    --shadow-card: 0 1px 2px hsl(202 80% 14% / 0.06), 0 12px 32px -12px hsl(202 80% 14% / 0.18);
 
-    /* Animations */
-    --transition-smooth: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-    --transition-spring: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .dark {
-    --background: 210 20% 8%;
+    --background: 202 60% 8%;
     --foreground: 0 0% 98%;
-    --card: 210 20% 12%;
+    --card: 202 50% 12%;
     --card-foreground: 0 0% 98%;
-    --primary: 200 85% 55%;
-    --primary-foreground: 210 20% 8%;
-    --secondary: 45 85% 70%;
-    --accent: 165 70% 55%;
-    --muted: 210 20% 15%;
-    --muted-foreground: 210 15% 65%;
-    --border: 210 20% 20%;
+    --primary: 202 80% 55%;
+    --primary-foreground: 202 80% 10%;
+    --secondary: 40 100% 62%;
+    --accent: 175 70% 50%;
+    --muted: 202 40% 15%;
+    --muted-foreground: 200 15% 70%;
+    --border: 202 30% 20%;
   }
 }
 
@@ -87,137 +83,121 @@
     @apply border-border;
   }
 
-  body {
-    @apply bg-background text-foreground;
-    font-family: 'Inter', sans-serif;
+  html {
     scroll-behavior: smooth;
+    scroll-padding-top: 80px;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Figtree', system-ui, sans-serif;
+    font-feature-settings: 'ss01';
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Playfair Display', serif;
+    font-family: 'Archivo', system-ui, sans-serif;
+    font-weight: 800;
+    font-stretch: 112%;
+    letter-spacing: -0.02em;
   }
 
-  /* Smooth scroll with offset for fixed headers */
-  html {
-    scroll-padding-top: 80px;
+  ::selection {
+    background: hsl(175 76% 40% / 0.3);
+  }
+
+  :focus-visible {
+    outline: 2px solid hsl(40 100% 58%);
+    outline-offset: 3px;
   }
 }
 
 @layer components {
-  /* Hero text styling */
+  /* Kept for sections not yet redesigned */
   .hero-title {
-    @apply text-5xl md:text-7xl font-bold text-white;
-    font-family: 'Playfair Display', serif;
-    text-shadow: 2px 4px 20px rgba(0, 0, 0, 0.5);
+    @apply text-5xl md:text-7xl font-extrabold text-white;
+    font-family: 'Archivo', sans-serif;
   }
 
   .hero-subtitle {
     @apply text-lg md:text-xl text-white/90;
-    text-shadow: 1px 2px 10px rgba(0, 0, 0, 0.5);
   }
 
-  /* Section titles */
   .section-title {
-    @apply text-3xl md:text-5xl font-bold text-foreground mb-4;
-    font-family: 'Playfair Display', serif;
+    @apply text-3xl md:text-5xl font-extrabold text-foreground mb-4;
+    font-family: 'Archivo', sans-serif;
   }
 
   .section-subtitle {
     @apply text-lg md:text-xl text-muted-foreground max-w-3xl mx-auto;
   }
 
-  /* Card hover effects */
   .hover-lift {
-    @apply transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl;
+    @apply transition-all duration-300 hover:-translate-y-1 hover:shadow-xl;
   }
 
-  /* Gradient text */
   .gradient-text {
     @apply bg-clip-text text-transparent;
     background-image: var(--gradient-ocean);
   }
 
-  /* Decorative separator */
-  .separator-line {
-    @apply flex items-center justify-center my-8;
+  /* Buttons */
+  .btn-sun {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-secondary px-7 py-3.5 text-[15px] font-semibold text-abyss
+      transition-[transform,background-color,box-shadow] duration-300 hover:bg-secondary-dark hover:-translate-y-0.5 active:translate-y-0;
+    box-shadow: 0 10px 30px -10px hsl(40 100% 50% / 0.6);
   }
 
-  .separator-line::before,
-  .separator-line::after {
-    content: '';
-    @apply flex-1 border-t border-border;
-  }
-
-  .separator-line span {
-    @apply px-4 text-muted-foreground;
+  .btn-ghost-light {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-white/40 px-7 py-3.5 text-[15px] font-semibold text-white
+      backdrop-blur-sm transition-colors duration-300 hover:bg-white hover:text-abyss;
   }
 }
 
 @layer utilities {
-  /* Background gradients */
-  .bg-gradient-ocean {
-    background: var(--gradient-ocean);
-  }
+  .bg-gradient-ocean { background: var(--gradient-ocean); }
+  .bg-gradient-sunset { background: var(--gradient-sunset); }
+  .bg-gradient-tropical { background: var(--gradient-tropical); }
+  .bg-gradient-hero { background: var(--gradient-hero); }
+  .shadow-elegant { box-shadow: var(--shadow-elegant); }
+  .shadow-card { box-shadow: var(--shadow-card); }
 
-  .bg-gradient-sunset {
-    background: var(--gradient-sunset);
-  }
+  .glass { @apply backdrop-blur-md bg-white/80 border border-white/20; }
+  .glass-dark { @apply backdrop-blur-md bg-black/40 border border-white/10; }
 
-  .bg-gradient-tropical {
-    background: var(--gradient-tropical);
-  }
+  /* Legacy entrance (other sections, until redesigned) */
+  .animate-fade-in-up { animation: fadeInUp 0.8s var(--ease-out-expo) both; }
+  .animate-scale-in { animation: scaleIn 0.5s ease-out both; }
 
-  .bg-gradient-hero {
-    background: var(--gradient-hero);
-  }
+  /* Hero load sequence */
+  .hero-media { animation: heroZoom 2.8s var(--ease-out-expo) both; }
+  .word-mask { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.08em; margin-bottom: -0.08em; }
+  .word-up { display: inline-block; transform: translateY(110%); animation: wordUp 1s var(--ease-out-expo) forwards; }
+  .hero-in { opacity: 0; animation: fadeInUp 0.9s var(--ease-out-expo) forwards; }
 
-  /* Glass morphism */
-  .glass {
-    @apply backdrop-blur-md bg-white/80 border border-white/20;
-  }
+  /* Scroll reveal (see components/Reveal.tsx) */
+  [data-reveal] { opacity: 0; transform: translateY(28px); transition: opacity 0.9s var(--ease-out-expo), transform 0.9s var(--ease-out-expo); transition-delay: var(--reveal-delay, 0ms); }
+  [data-reveal].is-visible { opacity: 1; transform: none; }
 
-  .glass-dark {
-    @apply backdrop-blur-md bg-black/40 border border-white/10;
-  }
+  .scroll-cue-line { animation: scrollCue 2.2s var(--ease-out-expo) infinite; transform-origin: top; }
 
-  /* Animations */
-  .animate-fade-in-up {
-    animation: fadeInUp 0.8s ease-out forwards;
-  }
+  @keyframes fadeInUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes scaleIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+  @keyframes heroZoom { from { transform: scale(1.12); } to { transform: scale(1); } }
+  @keyframes wordUp { to { transform: translateY(0); } }
+  @keyframes scrollCue { 0% { transform: scaleY(0); opacity: 1; } 60% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
 
-  @keyframes fadeInUp {
-    from {
-      opacity: 0;
-      transform: translateY(30px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  .animate-scale-in {
-    animation: scaleIn 0.5s ease-out forwards;
-  }
-
-  @keyframes scaleIn {
-    from {
-      opacity: 0;
-      transform: scale(0.9);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
+  @media (prefers-reduced-motion: reduce) {
+    .hero-media, .word-up, .hero-in, .animate-fade-in-up, .animate-scale-in, .scroll-cue-line { animation: none !important; opacity: 1 !important; transform: none !important; }
+    [data-reveal] { opacity: 1; transform: none; transition: none; }
+    html { scroll-behavior: auto; }
   }
 }
 
-@layer base {
-  * {
-    @apply border-border;
-  }
+@layer utilities {
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+}
 
-  body {
-    @apply bg-background text-foreground;
-  }
+@layer utilities {
+  @keyframes extraTimer { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 }

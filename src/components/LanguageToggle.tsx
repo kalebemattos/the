@@ -1,35 +1,45 @@
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Button } from '@/components/ui/button';
-import { Globe } from 'lucide-react';
+import { Globe, Check } from 'lucide-react';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
 
-export function LanguageToggle() {
-  const { language, setLanguage } = useLanguage();
+const languages = [
+  { code: 'pt', short: 'PT', label: 'Português' },
+  { code: 'en', short: 'EN', label: 'English' },
+  { code: 'es', short: 'ES', label: 'Español' },
+  { code: 'fr', short: 'FR', label: 'Français' },
+] as const;
 
-  const languages = [
-    { code: 'pt', label: 'PT' },
-    { code: 'en', label: 'EN' },
-    { code: 'es', label: 'ES' },
-    { code: 'fr', label: 'FR' },
-  ] as const;
+export function LanguageToggle({ className }: { className?: string }) {
+  const { language, setLanguage, t } = useLanguage();
+  const current = languages.find(l => l.code === language) ?? languages[0];
 
   return (
-    <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md rounded-full p-1">
-      <Globe className="w-4 h-4 text-white ml-2" />
-      {languages.map((lang) => (
-        <Button
-          key={lang.code}
-          onClick={() => setLanguage(lang.code)}
-          variant="ghost"
-          size="sm"
-          className={`rounded-full px-3 py-1 text-sm transition-all ${
-            language === lang.code
-              ? 'bg-white text-primary font-semibold'
-              : 'text-white hover:bg-white/20'
-          }`}
-        >
-          {lang.label}
-        </Button>
-      ))}
-    </div>
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger
+        aria-label={t('Mudar idioma', 'Change language', 'Cambiar idioma', 'Changer de langue')}
+        className={cn(
+          'inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10 hover:text-white',
+          className
+        )}
+      >
+        <Globe className="h-4 w-4" />
+        {current.short}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={8} className="min-w-[10rem] rounded-xl p-1.5">
+        {languages.map(lang => (
+          <DropdownMenuItem
+            key={lang.code}
+            onSelect={() => setLanguage(lang.code)}
+            className="flex cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-sm"
+          >
+            {lang.label}
+            {lang.code === language && <Check className="h-4 w-4 text-primary" />}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

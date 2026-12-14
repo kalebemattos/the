@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { format, addDays, parseISO, startOfDay } from 'date-fns';
 import { ptBR, enUS, es, fr } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
+import { Reveal } from './Reveal';
 import {
   Users, Check, Euro, Calendar as CalendarIcon, Home,
   Waves, Bath, Sofa, ChevronRight, ChevronLeft,
@@ -207,6 +208,18 @@ export function Packages() {
     return () => window.removeEventListener('preselect-house', onPreselect);
   }, []);
 
+  // "Adicionar ao meu pacote" in the extras section ticks that extra here
+  useEffect(() => {
+    const onExtra = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      if (!extras.some(x => x.id === id)) return;
+      setSelectedExtras(prev => (prev.includes(id) ? prev : [...prev, id]));
+      toast.success(t('Opcional adicionado ao seu pacote', 'Extra added to your package', 'Opcional añadido a tu paquete', 'Option ajoutée à votre forfait'));
+    };
+    window.addEventListener('preselect-extra', onExtra);
+    return () => window.removeEventListener('preselect-extra', onExtra);
+  }, [t]);
+
   // Fetch Wise config from site_config
   useEffect(() => {
     supabase.from('site_config')
@@ -332,458 +345,412 @@ export function Packages() {
   const stepLabels = [
     t('Pessoas', 'People', 'Personas', 'Personnes'),
     t('Casa', 'House', 'Casa', 'Maison'),
-    t('Quando?', 'When?', '¿Cuándo?', 'Quand?'),
+    t('Data', 'Dates', 'Fecha', 'Dates'),
     t('Extras', 'Extras', 'Extras', 'Extras'),
-    t('Resumo', 'Summary', 'Resumen', 'Résumé'),
+    t('Seus dados', 'Your details', 'Tus datos', 'Vos coordonnées'),
   ];
+
+  const numberLocale = { pt: 'pt-BR', en: 'en-GB', es: 'es-ES', fr: 'fr-FR' }[language];
+  const eur = (n: number) => `€${n.toLocaleString(numberLocale)}`;
+  const peopleLabel = (n: number) => n === 1 ? t('pessoa', 'person', 'persona', 'personne') : t('pessoas', 'people', 'personas', 'personnes');
+  const extraName = (id: string) => {
+    const ex = extras.find(e => e.id === id);
+    return ex ? t(ex.namePt, ex.nameEn, ex.nameEs, ex.nameFr) : '';
+  };
+
+  const stepHeading = (title: string, help: string) => (
+    <div className="mb-7">
+      <h3 className="font-display text-2xl font-extrabold tracking-[-0.02em] text-abyss md:text-3xl">{title}</h3>
+      <p className="mt-2 text-[15px] text-muted-foreground">{help}</p>
+    </div>
+  );
+
+  // Booking summary (sidebar on desktop, inside the last step on mobile)
+  const summary = (
+    <div className="space-y-4 text-[15px]">
+      <div className="flex justify-between gap-4">
+        <span className="text-white/60">{t('Pacote 10 dias', '10-day package', 'Paquete 10 días', 'Forfait 10 jours')}</span>
+        <span className="text-right font-semibold">{selectedPeople} {peopleLabel(selectedPeople)} · {eur(selectedPackage.price)}</span>
+      </div>
+      <div className="flex justify-between gap-4">
+        <span className="text-white/60">{t('Casa', 'House', 'Casa', 'Maison')}</span>
+        <span className="font-semibold">{step >= 2 ? selectedHouseData?.name : '—'}</span>
+      </div>
+      <div className="flex justify-between gap-4">
+        <span className="text-white/60">{t('Datas', 'Dates', 'Fechas', 'Dates')}</span>
+        <span className="text-right font-semibold">
+          {checkInDate ? `${format(checkInDate, 'dd/MM')} → ${format(addDays(checkInDate, STAY_DAYS), 'dd/MM/yyyy')}` : '—'}
+        </span>
+      </div>
+      {selectedExtras.length > 0 && (
+        <div className="space-y-2 border-t border-white/10 pt-4">
+          {selectedExtras.map(id => (
+            <div key={id} className="flex justify-between gap-4">
+              <span className="text-white/60">{extraName(id)} <span className="text-white/40">({extraQty[id] ?? 1}x)</span></span>
+              <span className="font-semibold">{eur(getExtraPrice(id))}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="flex items-end justify-between border-t border-white/15 pt-5">
+        <span className="text-white/70">{t('Total', 'Total', 'Total', 'Total')}</span>
+        <span key={totalPrice} className="animate-scale-in font-display text-4xl font-extrabold tracking-[-0.02em] text-secondary">
+          {eur(totalPrice)}
+        </span>
+      </div>
+    </div>
+  );
 
   // ─── Render ───────────────────────────────────────────────────────────────
 
   return (
     <>
-    <section id="packages" className="py-20 bg-background">
-      <div className="container mx-auto px-4">
-        <div className="text-center mb-12 animate-fade-in-up">
-          <div className="flex items-center justify-center gap-3 mb-4">
-            <span className="text-secondary text-2xl">■</span>
-            <h2 className="section-title">{t('Pacotes e Valores', 'Packages & Prices', 'Paquetes y Precios', 'Forfaits et Tarifs')}</h2>
-            <span className="text-secondary text-2xl">■</span>
-          </div>
-          <p className="section-subtitle">{t('Monte o pacote ideal para você em 5 passos simples.', 'Build your ideal package in 5 simple steps.', 'Arma tu paquete ideal en 5 pasos simples.', 'Créez votre forfait idéal en 5 étapes simples.')}</p>
+    <section id="packages" className="relative bg-muted py-24 md:py-32">
+      <div className="container">
+        <div className="mb-12 grid gap-6 md:mb-16 md:grid-cols-12 md:items-end md:gap-10">
+          <Reveal className="md:col-span-7">
+            <h2 className="font-display text-[clamp(2.25rem,4.6vw,4rem)] font-extrabold leading-[1] tracking-[-0.03em] text-abyss">
+              {t('Monte seu pacote', 'Build your package', 'Arma tu paquete', 'Composez votre forfait')}
+            </h2>
+          </Reveal>
+          <Reveal className="md:col-span-5" delay={120}>
+            <p className="max-w-md text-lg leading-relaxed text-muted-foreground">
+              {t(
+                'Escolha pessoas, casa e data, e veja o valor na hora. Você faz a pré-reserva agora e confirma com uma transferência.',
+                'Choose people, house and dates and see the price instantly. Pre-book now and confirm with a bank transfer.',
+                'Elige personas, casa y fecha y ve el precio al instante. Haz la pre-reserva ahora y confirma con una transferencia.',
+                "Choisissez personnes, maison et dates et voyez le prix tout de suite. Pré-réservez maintenant et confirmez par virement."
+              )}
+            </p>
+          </Reveal>
         </div>
 
-        <div className="max-w-3xl mx-auto">
-
-          {/* ── Progress bar ── */}
-          <div className="mb-8">
-            <div className="flex items-center justify-between">
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-10">
+          {/* ── Wizard ── */}
+          <Reveal className="rounded-3xl bg-background p-5 shadow-card sm:p-8 md:p-10">
+            {/* Stepper */}
+            <ol className="mb-10 grid grid-cols-5 gap-2">
               {stepLabels.map((label, i) => {
                 const num = i + 1;
                 const done = step > num;
-                const active = step === num;
+                const current = step === num;
                 return (
-                  <div key={num} className="flex items-center flex-1">
-                    <div className="flex flex-col items-center gap-1">
-                      <button
-                        onClick={() => done && setStep(num)}
+                  <li key={num}>
+                    <button
+                      type="button"
+                      onClick={() => done && setStep(num)}
+                      disabled={!done}
+                      aria-current={current ? 'step' : undefined}
+                      className="group w-full text-left disabled:cursor-default"
+                    >
+                      <span className="block h-1 overflow-hidden rounded-full bg-abyss/10">
+                        <span
+                          className={cn(
+                            'block h-full origin-left rounded-full bg-accent transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]',
+                            done || current ? 'scale-x-100' : 'scale-x-0'
+                          )}
+                        />
+                      </span>
+                      <span
                         className={cn(
-                          'w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm transition-all shrink-0',
-                          done ? 'bg-primary text-white cursor-pointer hover:bg-primary/80' : active ? 'bg-primary text-white ring-4 ring-primary/25' : 'bg-muted text-muted-foreground'
+                          'mt-2.5 flex items-center gap-1.5 text-xs font-semibold transition-colors sm:text-sm',
+                          current ? 'text-abyss' : done ? 'text-accent group-hover:text-abyss' : 'text-muted-foreground/70'
                         )}
                       >
-                        {done ? <Check className="w-4 h-4" /> : num}
-                      </button>
-                      <span className={cn('text-xs hidden sm:block', active ? 'text-primary font-semibold' : 'text-muted-foreground')}>{label}</span>
-                    </div>
-                    {i < TOTAL_STEPS - 1 && (
-                      <div className={cn('h-0.5 flex-1 mx-1 rounded-full transition-all', done ? 'bg-primary' : 'bg-muted')} />
-                    )}
-                  </div>
+                        {done ? <Check className="h-3.5 w-3.5 shrink-0" /> : <span className="tabular-nums">{num}.</span>}
+                        <span className="hidden truncate sm:inline">{label}</span>
+                      </span>
+                    </button>
+                  </li>
                 );
               })}
-            </div>
-          </div>
+            </ol>
 
-          {/* ── Mini summary bar ── */}
-          {step > 1 && (
-            <div className="flex flex-wrap gap-2 mb-5 px-4 py-3 bg-muted/40 rounded-xl text-sm border border-border">
-              <span className="bg-background px-2 py-0.5 rounded-md border text-xs">{selectedPeople} {selectedPeople === 1 ? t('pessoa', 'person', 'persona', 'personne') : t('pessoas', 'people', 'personas', 'personnes')} · €{selectedPackage.price}</span>
-              {step > 2 && <span className="bg-background px-2 py-0.5 rounded-md border text-xs">{selectedHouseData?.name}</span>}
-              {step > 3 && checkInDate && <span className="bg-background px-2 py-0.5 rounded-md border text-xs">{format(checkInDate, 'dd/MM/yyyy')} → {format(addDays(checkInDate, STAY_DAYS), 'dd/MM/yyyy')}</span>}
-              {step > 4 && selectedExtras.length > 0 && <span className="bg-background px-2 py-0.5 rounded-md border text-xs">+{selectedExtras.length} extras</span>}
-              <span className="ml-auto font-bold text-primary">€{totalPrice}</span>
-            </div>
-          )}
-
-          {/* ══════════════════════════════════════════════════════
-              STEP 1 — Data
-          ══════════════════════════════════════════════════════ */}
-          {step === 3 && (
-            <Card className="p-8 border-primary/20 animate-fade-in-up">
-              <h3 className="text-xl font-semibold mb-2 flex items-center gap-2">
-                <CalendarIcon className="w-6 h-6 text-primary" />
-                {t('Quando você quer vir?', 'When do you want to come?', '¿Cuándo quieres venir?', 'Quand voulez-vous venir?')}
-              </h3>
-              <p className="text-sm text-muted-foreground mb-6">
-                {t(
-                  `Datas disponíveis para a ${selectedHouseData?.name}. O pacote é de 10 dias — datas em cinza já estão ocupadas.`,
-                  `Available dates for ${selectedHouseData?.name}. The package is 10 days — greyed-out dates are already taken.`,
-                  `Fechas disponibles para la ${selectedHouseData?.name}. El paquete es de 10 días — las fechas en gris ya están ocupadas.`,
-                  `Dates disponibles pour la ${selectedHouseData?.name}. Le forfait dure 10 jours — les dates grisées sont déjà prises.`
-                )}
-              </p>
-              <div className="flex justify-center">
-                <Calendar
-                  mode="single"
-                  locale={calendarLocale}
-                  selected={checkInDate}
-                  onSelect={setCheckInDate}
-                  disabled={(date) => date < startOfDay(addDays(new Date(), 1)) || stayConflicts(selectedHouse, date)}
-                  className="rounded-xl border border-border p-3 pointer-events-auto"
-                />
-              </div>
-              {checkInDate && (
-                <div className="mt-4 text-center">
-                  <p className="text-sm text-muted-foreground">
-                    {t('Check-in:', 'Check-in:', 'Check-in:', 'Arrivée:')} <span className="font-semibold text-foreground">{format(checkInDate, 'dd/MM/yyyy')}</span>
-                    {' · '}
-                    {t('Check-out:', 'Check-out:', 'Check-out:', 'Départ:')} <span className="font-semibold text-foreground">{format(addDays(checkInDate, STAY_DAYS), 'dd/MM/yyyy')}</span>
-                  </p>
-                </div>
+            <div key={step} className="animate-fade-in-up">
+              {/* STEP 1 — People */}
+              {step === 1 && (
+                <>
+                  {stepHeading(
+                    t('Quantas pessoas vão?', 'How many people are travelling?', '¿Cuántas personas viajan?', 'Combien de personnes voyagent ?'),
+                    t('O valor do pacote de 10 dias muda conforme o grupo.', 'The 10-day package price depends on group size.', 'El precio del paquete de 10 días depende del grupo.', 'Le prix du forfait de 10 jours dépend du groupe.')
+                  )}
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+                    {packages.map(pkg => {
+                      const sel = selectedPeople === pkg.people;
+                      return (
+                        <button
+                          key={pkg.people}
+                          type="button"
+                          aria-pressed={sel}
+                          onClick={() => { setSelectedPeople(pkg.people); setTimeout(() => setStep(2), 280); }}
+                          className={cn(
+                            'group relative rounded-2xl border-2 p-5 text-left transition-all duration-300 hover:-translate-y-0.5',
+                            sel ? 'border-accent bg-accent/[0.06] shadow-[0_12px_30px_-14px_hsl(175_76%_40%/0.6)]' : 'border-border hover:border-abyss/25'
+                          )}
+                        >
+                          {sel && <Check className="absolute right-4 top-4 h-4 w-4 text-accent" />}
+                          <span className="block font-display text-5xl font-extrabold leading-none tracking-[-0.03em] text-abyss">{pkg.people}</span>
+                          <span className="mt-1 block text-sm text-muted-foreground">{peopleLabel(pkg.people)}</span>
+                          <span className="mt-5 block text-lg font-bold text-primary">{eur(pkg.price)}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
               )}
-            </Card>
-          )}
 
-          {/* ══════════════════════════════════════════════════════
-              STEP 2 — Pessoas
-          ══════════════════════════════════════════════════════ */}
-          {step === 1 && (
-            <Card className="p-8 border-primary/20 animate-fade-in-up">
-              <h3 className="text-xl font-semibold mb-2 flex items-center gap-2">
-                <Users className="w-6 h-6 text-primary" />
-                {t('Quantas pessoas vão?', 'How many people are going?', '¿Cuántas personas van?', 'Combien de personnes partent?')}
-              </h3>
-              <p className="text-sm text-muted-foreground mb-6">
-                {t('O preço do pacote varia conforme o número de pessoas.', 'The package price varies by number of people.', 'El precio del paquete varía según el número de personas.', 'Le prix du forfait varie selon le nombre de personnes.')}
-              </p>
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-                {packages.map((pkg) => (
-                  <button
-                    key={pkg.people}
-                    onClick={() => { setSelectedPeople(pkg.people); setTimeout(() => setStep(2), 280); }}
-                    className={cn(
-                      'p-5 rounded-xl border-2 transition-all hover:scale-105 active:scale-95',
-                      selectedPeople === pkg.people ? 'border-primary bg-primary/10 shadow-md' : 'border-border hover:border-primary/50'
-                    )}
-                  >
-                    <Users className={cn('w-7 h-7 mx-auto mb-2', selectedPeople === pkg.people ? 'text-primary' : 'text-muted-foreground')} />
-                    <p className="font-semibold text-base text-center">
-                      {pkg.people} {pkg.people === 1 ? t('pessoa', 'person', 'persona', 'personne') : t('pessoas', 'people', 'personas', 'personnes')}
-                    </p>
-                    <p className="text-xl font-bold text-primary text-center mt-1">€{pkg.price}</p>
-                  </button>
-                ))}
-              </div>
-            </Card>
-          )}
+              {/* STEP 2 — House */}
+              {step === 2 && (
+                <>
+                  {stepHeading(
+                    t('Qual casa você prefere?', 'Which house do you prefer?', '¿Qué casa prefieres?', 'Quelle maison préférez-vous ?'),
+                    t('Todas têm Wi-Fi, ar-condicionado, Smart TV, Alexa e garagem privativa.', 'All have Wi-Fi, air conditioning, Smart TV, Alexa and a private garage.', 'Todas tienen Wi-Fi, aire acondicionado, Smart TV, Alexa y garaje privado.', 'Toutes ont Wi-Fi, climatisation, Smart TV, Alexa et garage privé.')
+                  )}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {houses.map(house => {
+                      const Icon = house.icon;
+                      const sel = selectedHouse === house.id;
+                      const busy = !!checkInDate && stayConflicts(house.id, checkInDate);
+                      return (
+                        <button
+                          key={house.id}
+                          type="button"
+                          aria-pressed={sel}
+                          onClick={() => {
+                            setSelectedHouse(house.id);
+                            if (checkInDate && stayConflicts(house.id, checkInDate)) setCheckInDate(undefined);
+                            setTimeout(() => setStep(3), 280);
+                          }}
+                          className={cn(
+                            'group overflow-hidden rounded-2xl border-2 text-left transition-all duration-300 hover:-translate-y-0.5',
+                            sel ? 'border-accent shadow-[0_12px_30px_-14px_hsl(175_76%_40%/0.6)]' : 'border-border hover:border-abyss/25'
+                          )}
+                        >
+                          <div className="relative h-40 overflow-hidden bg-abyss">
+                            {coverImages[house.id] ? (
+                              <img src={coverImages[house.id]} alt="" className="h-full w-full object-cover transition-transform duration-[1200ms] group-hover:scale-105" />
+                            ) : (
+                              <div className="flex h-full items-center justify-center bg-gradient-to-br from-abyss to-primary">
+                                <Icon className="h-10 w-10 text-white/30" />
+                              </div>
+                            )}
+                            {sel && (
+                              <span className="absolute left-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-accent text-white">
+                                <Check className="h-4 w-4" />
+                              </span>
+                            )}
+                            {busy && (
+                              <span className="absolute right-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-abyss">
+                                {t('Ocupada nessa data', 'Taken on these dates', 'Ocupada en esa fecha', 'Occupée à ces dates')}
+                              </span>
+                            )}
+                          </div>
+                          <div className="p-5">
+                            <p className="font-display text-xl font-extrabold tracking-[-0.01em] text-abyss">{house.name}</p>
+                            <p className="mt-0.5 text-sm font-medium text-primary">{t(house.highlightPt, house.highlightEn, house.highlightEs, house.highlightFr)}</p>
+                            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t(house.descPt, house.descEn, house.descEs, house.descFr)}</p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
 
-          {/* ══════════════════════════════════════════════════════
-              STEP 3 — Casa
-          ══════════════════════════════════════════════════════ */}
-          {step === 2 && (
-            <Card className="p-8 border-secondary/20 animate-fade-in-up">
-              <h3 className="text-xl font-semibold mb-2 flex items-center gap-2">
-                <Home className="w-6 h-6 text-secondary" />
-                {t('Qual acomodação prefere?', 'Which accommodation do you prefer?', '¿Qué alojamiento prefiere?', 'Quel hébergement préférez-vous?')}
-              </h3>
-              <p className="text-sm text-muted-foreground mb-6">
-                {t('Todas as casas têm WiFi, ar-condicionado, TV, Alexa e garagem privativa.', 'All houses have WiFi, AC, TV, Alexa and private garage.', 'Todas las casas tienen WiFi, AC, TV, Alexa y garaje privado.', 'Toutes les maisons ont WiFi, clim, TV, Alexa et garage privé.')}
-              </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {houses.map((house) => {
-                  const IconComponent = house.icon;
-                  const isSelected = selectedHouse === house.id;
-                  const busy = !!checkInDate && stayConflicts(house.id, checkInDate);
-                  return (
-                    <button
-                      key={house.id}
-                      onClick={() => { setSelectedHouse(house.id);
-                        if (checkInDate && stayConflicts(house.id, checkInDate)) setCheckInDate(undefined);
-                        setTimeout(() => setStep(3), 280); }}
-                      className={cn(
-                        'rounded-xl border-2 transition-all hover:scale-[1.02] active:scale-[0.98] text-left overflow-hidden',
-                        isSelected ? 'border-secondary shadow-md' : 'border-border hover:border-secondary/50'
-                      )}
-                    >
-                      {/* Photo */}
-                      <div className="relative h-36 bg-muted">
-                        {coverImages[house.id] ? (
-                          <img src={coverImages[house.id]} alt={house.name} className="w-full h-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/10 to-secondary/10">
-                            <IconComponent className="w-12 h-12 text-muted-foreground/40" />
-                          </div>
-                        )}
-                        {busy && (
-                          <div className="absolute top-2 right-2 bg-orange-500 text-white text-xs px-2 py-0.5 rounded-full">
-                            {t('Ocupada nessa data', 'Busy on this date', 'Ocupada en esa fecha', 'Occupée à cette date')}
-                          </div>
-                        )}
-                        {isSelected && (
-                          <div className="absolute top-2 left-2 bg-secondary text-white rounded-full p-1">
-                            <Check className="w-4 h-4" />
-                          </div>
-                        )}
-                      </div>
-                      {/* Info */}
-                      <div className="p-4">
-                        <p className="font-bold text-base">{house.name}</p>
-                        <p className={cn('text-sm mb-1', isSelected ? 'text-secondary' : 'text-muted-foreground')}>
-                          {t(house.taglinePt, house.taglineEn, house.taglineEs, house.taglineFr)}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {t(house.descPt, house.descEn, house.descEs, house.descFr)}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </Card>
-          )}
-
-          {/* ══════════════════════════════════════════════════════
-              STEP 4 — Extras
-          ══════════════════════════════════════════════════════ */}
-          {step === 4 && (
-            <Card className="p-8 border-accent/20 animate-fade-in-up">
-              <h3 className="text-xl font-semibold mb-2 flex items-center gap-2">
-                <Star className="w-6 h-6 text-accent" />
-                {t('Adicione experiências extras', 'Add extra experiences', 'Añade experiencias extras', 'Ajoutez des expériences supplémentaires')}
-              </h3>
-              <p className="text-sm text-muted-foreground mb-6">
-                {t('Opcional. Escolha a experiência e quantas pessoas participam.', 'Optional. Choose the experience and how many people participate.', 'Opcional. Elige la experiencia y cuántas personas participan.', 'Optionnel. Choisissez l\'expérience et combien de personnes participent.')}
-              </p>
-              <div className="space-y-4">
-                {extras.map((extra) => {
-                  const isSelected = selectedExtras.includes(extra.id);
-                  const currentQty = extraQty[extra.id] ?? 1;
-                  const IconComponent = extra.icon;
-                  return (
-                    <div
-                      key={extra.id}
-                      onClick={() => toggleExtra(extra.id)}
-                      className={cn(
-                        'p-4 rounded-xl border-2 transition-all cursor-pointer',
-                        isSelected ? 'border-accent bg-accent/5' : 'border-border hover:border-accent/40'
-                      )}
-                    >
-                      <div className="flex items-start gap-3 mb-3">
-                        <Checkbox id={extra.id} checked={isSelected} onCheckedChange={() => toggleExtra(extra.id)} className="mt-1" />
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="font-semibold">{t(extra.namePt, extra.nameEn, extra.nameEs, extra.nameFr)}</p>
-                            <span className="text-accent font-bold shrink-0">€{getExtraPrice(extra.id)}</span>
-                          </div>
-                          <p className="text-xs text-muted-foreground mt-0.5">
-                            {t(extra.descPt, extra.descEn, extra.descEs, extra.descFr)}
+              {/* STEP 3 — Dates */}
+              {step === 3 && (
+                <>
+                  {stepHeading(
+                    t(`Quando você chega na ${selectedHouseData?.name}?`, `When do you arrive at ${selectedHouseData?.name}?`, `¿Cuándo llegas a la ${selectedHouseData?.name}?`, `Quand arrivez-vous à la ${selectedHouseData?.name} ?`),
+                    t('Escolha o dia do check-in. Datas em cinza já estão ocupadas nesta casa.', 'Pick your check-in day. Greyed-out dates are already taken for this house.', 'Elige el día del check-in. Las fechas en gris ya están ocupadas en esta casa.', "Choisissez le jour d'arrivée. Les dates grisées sont déjà prises pour cette maison.")
+                  )}
+                  <div className="grid items-start gap-6 md:grid-cols-[auto_minmax(0,1fr)]">
+                    <Calendar
+                      mode="single"
+                      locale={calendarLocale}
+                      selected={checkInDate}
+                      onSelect={setCheckInDate}
+                      disabled={(date) => date < startOfDay(addDays(new Date(), 1)) || stayConflicts(selectedHouse, date)}
+                      className="pointer-events-auto mx-auto rounded-2xl border border-border p-4 md:mx-0"
+                    />
+                    <div className="grid gap-3">
+                      {[
+                        { label: t('Check-in', 'Check-in', 'Check-in', 'Arrivée'), date: checkInDate },
+                        { label: t('Check-out', 'Check-out', 'Check-out', 'Départ'), date: checkInDate ? addDays(checkInDate, STAY_DAYS) : undefined },
+                      ].map(row => (
+                        <div key={row.label} className="rounded-2xl bg-muted px-5 py-4">
+                          <p className="text-sm text-muted-foreground">{row.label}</p>
+                          <p className="mt-1 font-display text-2xl font-extrabold tracking-[-0.01em] text-abyss">
+                            {row.date ? format(row.date, 'dd/MM/yyyy') : '—'}
                           </p>
                         </div>
-                      </div>
-                      {/* Qty — segmented control */}
-                      <div className="flex items-center gap-1 pl-7 mt-2 bg-muted rounded-lg p-1 w-fit" onClick={e => e.stopPropagation()}>
-                        {QTY_OPTIONS.map(qty => {
-                          const selected = currentQty === qty;
-                          return (
-                            <button
-                              key={qty}
-                              onClick={e => setQty(extra.id, qty, e)}
-                              className={cn(
-                                'px-3 py-1.5 rounded-md text-sm font-medium transition-all',
-                                selected
-                                  ? 'bg-accent text-white shadow-sm'
-                                  : 'text-muted-foreground hover:text-foreground'
-                              )}
-                            >
-                              {qty === 1
-                                ? t('1 pessoa', '1 person', '1 persona', '1 personne')
-                                : `${qty} ${t('pessoas', 'people', 'personas', 'personnes')}`}
-                              <span className={cn('ml-1.5 text-xs', selected ? 'text-white/80' : 'text-muted-foreground')}>
-                                €{extra.prices[qty]}
+                      ))}
+                      <p className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
+                        <CalendarIcon className="h-4 w-4 text-accent" />
+                        {t('10 dias de experiência completa', '10 days, everything planned', '10 días de experiencia completa', '10 jours tout compris')}
+                      </p>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* STEP 4 — Extras */}
+              {step === 4 && (
+                <>
+                  {stepHeading(
+                    t('Quer adicionar experiências?', 'Add some experiences?', '¿Quieres añadir experiencias?', 'Ajouter des expériences ?'),
+                    t('Opcional. Escolha a experiência e quantas pessoas participam.', 'Optional. Pick the experience and how many people take part.', 'Opcional. Elige la experiencia y cuántas personas participan.', "Optionnel. Choisissez l'expérience et le nombre de participants.")
+                  )}
+                  <div className="space-y-3">
+                    {extras.map(extra => {
+                      const sel = selectedExtras.includes(extra.id);
+                      const currentQty = extraQty[extra.id] ?? 1;
+                      const Icon = extra.icon;
+                      return (
+                        <div
+                          key={extra.id}
+                          className={cn(
+                            'rounded-2xl border-2 p-4 transition-colors duration-300 sm:p-5',
+                            sel ? 'border-accent bg-accent/[0.05]' : 'border-border'
+                          )}
+                        >
+                          <label htmlFor={`x-${extra.id}`} className="flex cursor-pointer items-start gap-4">
+                            <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors', sel ? 'bg-accent text-white' : 'bg-muted text-abyss')}>
+                              <Icon className="h-5 w-5" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="flex items-start justify-between gap-3">
+                                <span className="font-semibold text-abyss">{t(extra.namePt, extra.nameEn, extra.nameEs, extra.nameFr)}</span>
+                                <span className="shrink-0 font-bold text-primary">{eur(getExtraPrice(extra.id))}</span>
                               </span>
-                            </button>
-                          );
-                        })}
+                              <span className="mt-1 block text-sm text-muted-foreground">{t(extra.descPt, extra.descEn, extra.descEs, extra.descFr)}</span>
+                            </span>
+                            <Checkbox id={`x-${extra.id}`} checked={sel} onCheckedChange={() => toggleExtra(extra.id)} className="mt-1" />
+                          </label>
+                          <div className="mt-4 flex flex-wrap gap-1.5 sm:pl-[3.75rem]" role="group" aria-label={t('Participantes', 'Participants', 'Participantes', 'Participants')}>
+                            {QTY_OPTIONS.map(qty => (
+                              <button
+                                key={qty}
+                                type="button"
+                                onClick={e => setQty(extra.id, qty, e)}
+                                aria-pressed={sel && currentQty === qty}
+                                className={cn(
+                                  'rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
+                                  sel && currentQty === qty ? 'border-accent bg-accent text-white' : 'border-border text-muted-foreground hover:border-abyss/30 hover:text-abyss'
+                                )}
+                              >
+                                {qty} {peopleLabel(qty)} <span className="opacity-70">· {eur(extra.prices[qty])}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+
+              {/* STEP 5 — Details + pre-booking */}
+              {step === 5 && (
+                <>
+                  {stepHeading(
+                    t('Quase lá! Seus dados para a pré-reserva', 'Almost there! Your details for the pre-booking', '¡Casi listo! Tus datos para la pre-reserva', 'Presque fini ! Vos coordonnées pour la pré-réservation'),
+                    t('Em seguida mostramos os dados para pagamento.', 'Next, we show you the payment details.', 'A continuación te mostramos los datos de pago.', 'Ensuite, nous affichons les coordonnées de paiement.')
+                  )}
+
+                  {/* Summary inline on mobile/tablet */}
+                  <div className="mb-7 rounded-2xl bg-abyss p-5 text-white lg:hidden">{summary}</div>
+
+                  <form onSubmit={handleSubmit} className="space-y-4">
+                    <div>
+                      <Label htmlFor="bk-name" className="mb-1.5 block text-sm font-semibold text-abyss">{t('Nome completo', 'Full name', 'Nombre completo', 'Nom complet')} *</Label>
+                      <Input id="bk-name" required autoComplete="name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} className="h-12 rounded-xl" />
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <Label htmlFor="bk-email" className="mb-1.5 block text-sm font-semibold text-abyss">Email</Label>
+                        <Input id="bk-email" type="email" autoComplete="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} className="h-12 rounded-xl" />
+                      </div>
+                      <div>
+                        <Label htmlFor="bk-phone" className="mb-1.5 block text-sm font-semibold text-abyss">{t('Telefone / WhatsApp', 'Phone / WhatsApp', 'Teléfono / WhatsApp', 'Téléphone / WhatsApp')}</Label>
+                        <Input id="bk-phone" type="tel" autoComplete="tel" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} className="h-12 rounded-xl" />
                       </div>
                     </div>
+                    <button type="submit" disabled={submitting} className="btn-sun mt-2 w-full !py-4 !text-base disabled:opacity-70">
+                      {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <Landmark className="h-5 w-5" />}
+                      {t('Fazer pré-reserva e ver pagamento', 'Pre-book and see payment details', 'Pre-reservar y ver el pago', 'Pré-réserver et voir le paiement')}
+                    </button>
+                    <p className="text-center text-xs text-muted-foreground">
+                      {t('Transferência bancária SEPA via Wise — sem taxas para clientes europeus.', 'SEPA bank transfer via Wise — no extra fees for European clients.', 'Transferencia SEPA vía Wise — sin cargos para clientes europeos.', 'Virement SEPA via Wise — sans frais pour les clients européens.')}
+                    </p>
+                  </form>
+                </>
+              )}
+            </div>
+
+            {/* Navigation */}
+            <div className="mt-10 flex items-center justify-between border-t border-border pt-6">
+              <button
+                type="button"
+                onClick={() => setStep(s => Math.max(1, s - 1))}
+                disabled={step === 1}
+                className="inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-[15px] font-semibold text-abyss transition-colors hover:bg-muted disabled:invisible"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                {t('Voltar', 'Back', 'Volver', 'Retour')}
+              </button>
+              {step < TOTAL_STEPS && (
+                <button
+                  type="button"
+                  onClick={goNext}
+                  disabled={!canAdvance}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-abyss px-6 py-3 text-[15px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-primary disabled:translate-y-0 disabled:opacity-40"
+                >
+                  {step === 4 ? t('Continuar', 'Continue', 'Continuar', 'Continuer') : t('Próximo', 'Next', 'Siguiente', 'Suivant')}
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          </Reveal>
+
+          {/* ── Sticky summary (desktop) ── */}
+          <Reveal delay={150} className="hidden lg:sticky lg:top-24 lg:block">
+            <aside className="rounded-3xl bg-abyss p-7 text-white shadow-elegant">
+              <h3 className="mb-6 font-display text-2xl font-extrabold tracking-[-0.02em]">
+                {t('Seu pacote', 'Your package', 'Tu paquete', 'Votre forfait')}
+              </h3>
+              {summary}
+            </aside>
+            <div className="mt-4 rounded-3xl bg-background p-7 shadow-card">
+              <p className="mb-4 font-display text-lg font-extrabold text-abyss">{t('Já incluso', 'Already included', 'Ya incluido', 'Déjà inclus')}</p>
+              <ul className="space-y-3">
+                {included.map((item, i) => {
+                  const Icon = item.icon;
+                  return (
+                    <li key={i} className="flex items-start gap-3 text-sm leading-snug text-muted-foreground">
+                      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                      {t(item.pt, item.en, item.es, item.fr)}
+                    </li>
                   );
                 })}
-              </div>
-            </Card>
-          )}
-
-          {/* ══════════════════════════════════════════════════════
-              STEP 5 — O que está incluído + Resumo + Formulário
-          ══════════════════════════════════════════════════════ */}
-          {step === 5 && (
-            <div className="space-y-6 animate-fade-in-up">
-              {/* What's included */}
-              <Card className="p-8 border-primary/20">
-                <h3 className="text-xl font-semibold mb-5 flex items-center gap-2">
-                  <Check className="w-6 h-6 text-primary" />
-                  {t('O que está incluído no pacote', "What's included in the package", 'Lo que está incluido en el paquete', 'Ce qui est inclus dans le forfait')}
-                </h3>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  {included.map((item, i) => {
-                    const Icon = item.icon;
-                    return (
-                      <div key={i} className="flex items-start gap-3 p-3 bg-primary/5 rounded-xl">
-                        <div className="p-2 bg-primary/10 rounded-lg shrink-0">
-                          <Icon className="w-4 h-4 text-primary" />
-                        </div>
-                        <p className="text-sm font-medium leading-snug">{t(item.pt, item.en, item.es, item.fr)}</p>
-                      </div>
-                    );
-                  })}
-                  {selectedExtras.map(id => {
-                    const ex = extras.find(e => e.id === id);
-                    if (!ex) return null;
-                    const Icon = ex.icon;
-                    const qty = extraQty[id] ?? 1;
-                    const pessoaLabel = qty === 1
-                      ? t('1 pessoa', '1 person', '1 persona', '1 personne')
-                      : t(`${qty} pessoas`, `${qty} people`, `${qty} personas`, `${qty} personnes`);
-                    return (
-                      <div key={id} className="flex items-start gap-3 p-3 bg-accent/5 rounded-xl border border-accent/20">
-                        <div className="p-2 bg-accent/10 rounded-lg shrink-0">
-                          <Icon className="w-4 h-4 text-accent" />
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium leading-snug">{t(ex.namePt, ex.nameEn, ex.nameEs, ex.nameFr)}</p>
-                          <p className="text-xs text-muted-foreground">{pessoaLabel} · €{getExtraPrice(id)}</p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                {selectedExtras.length === 0 && (
-                  <p className="text-xs text-muted-foreground mt-3 text-center">
-                    {t('Nenhum extra selecionado.', 'No extras selected.', 'Sin extras seleccionados.', 'Aucun extra sélectionné.')}
-                  </p>
-                )}
-              </Card>
-
-              {/* Summary */}
-              <Card className="p-8 bg-gradient-sunset border-none text-white">
-                <h3 className="text-xl font-bold mb-4">{t('Resumo da Reserva', 'Booking Summary', 'Resumen de Reserva', 'Résumé de la Réservation')}</h3>
-                <div className="space-y-2 mb-6 text-sm">
-                  <div className="flex justify-between text-white/80">
-                    <span>{t('Pacote', 'Package', 'Paquete', 'Forfait')} — {selectedPeople} {t('pessoas', 'people', 'personas', 'personnes')}</span>
-                    <span className="font-semibold text-white">€{selectedPackage.price}</span>
-                  </div>
-                  <div className="flex justify-between text-white/80">
-                    <span>{t('Acomodação', 'Accommodation', 'Alojamiento', 'Hébergement')}</span>
-                    <span className="font-semibold text-white">{selectedHouseData?.name}</span>
-                  </div>
-                  {checkInDate && (
-                    <div className="flex justify-between text-white/80">
-                      <span>Check-in</span>
-                      <span className="font-semibold text-white">{format(checkInDate, 'dd/MM/yyyy')}</span>
-                    </div>
-                  )}
-                  {selectedExtras.length > 0 && (
-                    <div className="border-t border-white/20 pt-2 mt-1">
-                      <p className="text-white/60 text-xs mb-1">{t('Extras selecionados:', 'Selected extras:', 'Extras seleccionados:', 'Extras sélectionnés:')}</p>
-                      {selectedExtras.map(id => {
-                        const ex = extras.find(e => e.id === id);
-                        if (!ex) return null;
-                        const qty = extraQty[id] ?? 1;
-                        const pessoaLabel = qty === 1
-                          ? t('1 pessoa', '1 person', '1 persona', '1 personne')
-                          : t(`${qty} pessoas`, `${qty} people`, `${qty} personas`, `${qty} personnes`);
-                        return (
-                          <div key={id} className="flex justify-between text-white/80">
-                            <span>{t(ex.namePt, ex.nameEn, ex.nameEs, ex.nameFr)} <span className="text-white/50 text-xs">({pessoaLabel})</span></span>
-                            <span className="font-semibold text-white">€{getExtraPrice(id)}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <div className="border-t border-white/30 pt-3 mt-2 flex justify-between">
-                    <span className="font-bold text-lg">{t('Total', 'Total', 'Total', 'Total')}</span>
-                    <span className="font-bold text-3xl">€{totalPrice}</span>
-                  </div>
-                </div>
-
-                {/* Pre-booking form */}
-                <form onSubmit={handleSubmit} className="space-y-3 pt-4 border-t border-white/20">
-                  <p className="text-sm text-white/80 font-medium mb-3">
-                    {t('Preencha seus dados para confirmar a pré-reserva:', 'Fill in your details to confirm the pre-booking:', 'Complete sus datos para confirmar la pre-reserva:', 'Remplissez vos coordonnées pour confirmer la pré-réservation:')}
-                  </p>
-                  <Input
-                    required
-                    placeholder={t('Seu nome *', 'Your name *', 'Su nombre *', 'Votre nom *')}
-                    value={form.name}
-                    onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                    className="bg-white/10 border-white/30 text-white placeholder:text-white/50 focus:border-white"
-                  />
-                  <div className="grid grid-cols-2 gap-3">
-                    <Input
-                      type="email"
-                      placeholder="Email"
-                      value={form.email}
-                      onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                      className="bg-white/10 border-white/30 text-white placeholder:text-white/50 focus:border-white"
-                    />
-                    <Input
-                      type="tel"
-                      placeholder={t('Telefone / WhatsApp', 'Phone / WhatsApp', 'Teléfono / WhatsApp', 'Téléphone / WhatsApp')}
-                      value={form.phone}
-                      onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
-                      className="bg-white/10 border-white/30 text-white placeholder:text-white/50 focus:border-white"
-                    />
-                  </div>
-                  {/* Payment method selector */}
-                  <Button
-                    type="submit"
-                    disabled={submitting}
-                    size="lg"
-                    className="w-full h-auto whitespace-normal bg-white text-primary hover:bg-white/90 py-4 text-base sm:text-lg font-bold shadow-elegant hover:scale-105 active:scale-95 transition-all"
-                  >
-                    {submitting && <Loader2 className="w-5 h-5 animate-spin mr-2" />}
-                    <Landmark className="w-5 h-5 mr-2" />
-                    {t('Reservar e ver dados de pagamento', 'Reserve & see payment details', 'Reservar y ver datos de pago', 'Réserver et voir les détails')} →
-                  </Button>
-                  <p className="text-xs text-white/60 text-center">
-                    {t('Transferência bancária SEPA via Wise — sem taxas para clientes europeus.', 'SEPA bank transfer via Wise — no extra fees for European clients.', 'Transferencia SEPA vía Wise — sin cargos para clientes europeos.', 'Virement SEPA via Wise — sans frais pour les clients européens.')}
-                  </p>
-                </form>
-              </Card>
+              </ul>
             </div>
-          )}
-
-          {/* ── Navigation ── */}
-          <div className="flex justify-between mt-6">
-            <Button
-              variant="outline"
-              onClick={() => setStep(s => Math.max(1, s - 1))}
-              disabled={step === 1}
-              className="gap-2"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              {t('Anterior', 'Back', 'Anterior', 'Précédent')}
-            </Button>
-            {step < TOTAL_STEPS && (
-              <Button
-                onClick={goNext}
-                disabled={!canAdvance}
-                className="gap-2 bg-primary text-white hover:bg-primary/90 active:scale-95"
-              >
-                {step === 4
-                  ? t('Ver Resumo', 'See Summary', 'Ver Resumen', 'Voir le Résumé')
-                  : t('Próximo', 'Next', 'Siguiente', 'Suivant')}
-                <ChevronRight className="w-4 h-4" />
-              </Button>
-            )}
-          </div>
+          </Reveal>
         </div>
       </div>
 
       {/* ── Sticky price bar (mobile) ── */}
       {step > 1 && sectionVisible && (
-        <div className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-background/95 backdrop-blur border-t border-border px-4 py-3 flex items-center justify-between shadow-lg">
+        <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between border-t border-white/10 bg-abyss/95 px-5 py-3 text-white backdrop-blur lg:hidden">
           <div>
-            <p className="text-xs text-muted-foreground">{t('Total estimado', 'Estimated total', 'Total estimado', 'Total estimé')}</p>
-            <p className="text-xl font-bold text-primary">€{totalPrice}</p>
+            <p className="text-xs text-white/60">{t('Total estimado', 'Estimated total', 'Total estimado', 'Total estimé')}</p>
+            <p className="font-display text-xl font-extrabold text-secondary">{eur(totalPrice)}</p>
           </div>
-          {step < TOTAL_STEPS ? (
-            <Button size="sm" onClick={goNext} disabled={!canAdvance} className="bg-primary text-white gap-1">
-              {step === 4 ? t('Ver Resumo', 'See Summary', 'Ver Resumen', 'Voir le Résumé') : t('Próximo', 'Next', 'Siguiente', 'Suivant')}
-              <ChevronRight className="w-4 h-4" />
-            </Button>
-          ) : (
-            <p className="text-sm font-semibold text-primary">{t('Preencha acima ↑', 'Fill above ↑', 'Complete arriba ↑', 'Remplissez ci-dessus ↑')}</p>
+          {step < TOTAL_STEPS && (
+            <button type="button" onClick={goNext} disabled={!canAdvance} className="btn-sun !px-5 !py-2.5 !text-sm disabled:opacity-50">
+              {t('Próximo', 'Next', 'Siguiente', 'Suivant')}
+              <ChevronRight className="h-4 w-4" />
+            </button>
           )}
         </div>
       )}

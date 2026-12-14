@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { MapPin } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Button } from '@/components/ui/button';
-import { ChevronDown } from 'lucide-react';
-import logo from '@/assets/logo-web.png';
-import { LanguageToggle } from './LanguageToggle';
 
 export function Hero() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const videoRef = useRef<HTMLVideoElement>(null);
 
   // Vertical video on phones / portrait screens, landscape crop on desktop
@@ -29,19 +26,23 @@ export function Hero() {
     videoRef.current?.play().catch(() => {});
   }, []);
 
-  const scrollToSection = (id: string) => {
-    const element = document.getElementById(id);
-    element?.scrollIntoView({ behavior: 'smooth' });
-  };
+  const headline = t(
+    'Dez dias no melhor de Angra dos Reis',
+    'Ten days in the best of Angra dos Reis',
+    'Diez días en lo mejor de Angra dos Reis',
+    "Dix jours au meilleur d'Angra dos Reis"
+  );
+  const words = headline.split(' ');
+  const afterHeadline = 200 + words.length * 70;
 
   return (
-    <section className="relative h-screen w-full overflow-hidden">
+    <section id="top" className="relative isolate h-[100svh] min-h-[640px] w-full overflow-hidden bg-abyss text-white">
       {/* Background video — Ilhas Botinas loop */}
-      <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${poster})` }}>
+      <div className="hero-media absolute inset-0 -z-10 bg-cover bg-center" style={{ backgroundImage: `url(${poster})` }}>
         {playVideo && (
           <video
             ref={videoRef}
-            className="absolute inset-0 w-full h-full object-cover"
+            className="absolute inset-0 h-full w-full object-cover"
             src={`/videos/hero-botinas-${variant}.mp4`}
             poster={poster}
             autoPlay
@@ -52,72 +53,77 @@ export function Hero() {
             aria-hidden="true"
           />
         )}
-        <div className="absolute inset-0 bg-gradient-hero" />
       </div>
 
-      {/* Logo - Top Left */}
-      <div className="absolute top-6 left-6 z-20">
-        <img
-          src={logo}
-          alt="The Best of Angra"
-          className="h-14 w-auto"
-          style={{ mixBlendMode: 'screen' }}
-        />
-      </div>
+      {/* Scrims: darker where the text sits */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 -z-10"
+        style={{
+          background:
+            'linear-gradient(180deg, hsl(202 80% 10% / 0.55) 0%, hsl(202 80% 10% / 0) 22%), ' +
+            'linear-gradient(0deg, hsl(202 80% 10% / 0.85) 0%, hsl(202 80% 10% / 0.25) 45%, hsl(202 80% 10% / 0) 70%), ' +
+            'linear-gradient(90deg, hsl(202 80% 10% / 0.55) 0%, hsl(202 80% 10% / 0) 60%)',
+        }}
+      />
 
-      {/* Language Toggle - Top Right */}
-      <div className="absolute top-6 right-6 z-20">
-        <LanguageToggle />
-      </div>
+      <div className="container flex h-full flex-col justify-end pb-24 md:pb-28">
+        <div className="max-w-[46rem]">
+          <h1
+            key={language}
+            className="font-display text-[clamp(2.6rem,6.4vw,5.5rem)] font-extrabold leading-[0.95] tracking-[-0.035em]"
+          >
+            {words.map((word, i) => (
+              <span key={i} className="word-mask mr-[0.22em] last:mr-0">
+                <span className="word-up" style={{ animationDelay: `${200 + i * 70}ms` }}>
+                  {word}
+                </span>
+              </span>
+            ))}
+          </h1>
 
-      {/* Content */}
-      <div className="relative z-10 flex flex-col items-center justify-center h-full text-center px-4">
-        <div className="animate-fade-in-up">
-          <div className="flex items-center justify-center mb-6">
-            <h1 className="hero-title">
-              THE BEST OF ANGRA
-            </h1>
-          </div>
-          
-          <p className="hero-subtitle text-xl md:text-2xl mb-4 max-w-3xl mx-auto">
+          <p
+            className="hero-in mt-6 max-w-xl text-lg leading-relaxed text-white/85 md:text-xl"
+            style={{ animationDelay: `${afterHeadline + 100}ms` }}
+          >
             {t(
-              'Experiência de 10 dias no paraíso brasileiro',
-              '10-Day Experience in the Brazilian Paradise',
-              'Experiencia de 10 días en el paraíso brasileño',
-              'Expérience de 10 jours au paradis brésilien'
-            )}
-          </p>
-          
-          <p className="text-lg md:text-xl text-white/80 mb-12 max-w-2xl mx-auto italic">
-            {t(
-              '"Entre ilhas e montanhas, Angra dos Reis é o cenário perfeito para viver dias inesquecíveis."',
-              '"Between islands and mountains, Angra dos Reis is the perfect setting for unforgettable days."',
-              '"Entre islas y montañas, Angra dos Reis es el escenario perfecto para vivir días inolvidables."',
-              '"Entre îles et montagnes, Angra dos Reis est le cadre parfait pour vivre des jours inoubliables."'
+              'Casa exclusiva, motorista particular e dois passeios de lancha privativa entre as ilhas. Nós organizamos tudo, você só aproveita.',
+              'A private house, your own driver and two private boat tours around the islands. We arrange everything, you just enjoy it.',
+              'Casa exclusiva, chofer particular y dos paseos en lancha privada entre las islas. Nosotros organizamos todo, tú solo disfrutas.',
+              'Maison privée, chauffeur particulier et deux sorties en bateau privé entre les îles. Nous organisons tout, vous profitez.'
             )}
           </p>
 
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Button
-              onClick={() => scrollToSection('itinerary')}
-              size="lg"
-              className="bg-primary hover:bg-primary-glow text-white px-8 py-6 text-lg shadow-elegant transition-all hover:scale-105"
-            >
-              {t('Ver Roteiro Completo', 'View Full Itinerary', 'Ver Itinerario Completo', 'Voir l\'Itinéraire Complet')} →
-            </Button>
-            <Button
-              onClick={() => scrollToSection('packages')}
-              size="lg"
-              className="bg-primary hover:bg-primary/80 active:scale-95 text-white border-2 border-primary px-8 py-6 text-lg transition-all hover:scale-105 shadow-lg"
-            >
-              {t('Reservar Agora', 'Book Now', 'Reservar Ahora', 'Réserver Maintenant')}
-            </Button>
+          <div
+            className="hero-in mt-9 flex flex-col gap-3 sm:flex-row"
+            style={{ animationDelay: `${afterHeadline + 250}ms` }}
+          >
+            <a href="#packages" className="btn-sun">
+              {t('Montar meu pacote', 'Build my package', 'Armar mi paquete', 'Créer mon forfait')}
+            </a>
+            <a href="#itinerary" className="btn-ghost-light">
+              {t('Ver o roteiro de 10 dias', 'See the 10-day itinerary', 'Ver el itinerario de 10 días', "Voir l'itinéraire de 10 jours")}
+            </a>
           </div>
         </div>
+      </div>
 
-        {/* Scroll Indicator */}
-        <div className="absolute bottom-8 animate-bounce">
-          <ChevronDown className="w-8 h-8 text-white" />
+      {/* Bottom row: what the video shows + scroll cue */}
+      <div
+        className="hero-in absolute inset-x-0 bottom-0"
+        style={{ animationDelay: `${afterHeadline + 500}ms` }}
+      >
+        <div className="container relative flex items-center justify-between pb-6 text-sm text-white/70">
+          <p className="flex items-center gap-2">
+            <MapPin className="h-4 w-4 text-secondary" aria-hidden="true" />
+            {t('Ilhas Botinas, Angra dos Reis', 'Botinas Islands, Angra dos Reis', 'Islas Botinas, Angra dos Reis', 'Îles Botinas, Angra dos Reis')}
+          </p>
+          <a href="#accommodation" className="absolute bottom-6 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-3 transition-colors hover:text-white md:flex">
+            {t('Conheça as casas', 'Discover the houses', 'Conoce las casas', 'Découvrez les maisons')}
+            <span className="relative block h-10 w-px overflow-hidden bg-white/20" aria-hidden="true">
+              <span className="scroll-cue-line absolute inset-0 bg-white" />
+            </span>
+          </a>
         </div>
       </div>
     </section>

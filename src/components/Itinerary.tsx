@@ -1,6 +1,6 @@
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useEffect, useState } from 'react';
-import { Card } from '@/components/ui/card';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { cn } from '@/lib/utils';
 import { Calendar, Anchor, Droplets, Umbrella, Castle, Church, Palmtree, ShoppingBag, Sunset, Heart } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import day1 from '@/assets/day1-accommodation.jpg';
@@ -179,75 +179,260 @@ export function Itinerary() {
     },
   ];
 
+  const imageFor = (i: number) => dayImages[i] ?? STATIC_IMAGES[i];
+  const dayLabel = (i: number) => t(`Dia ${i + 1}`, `Day ${i + 1}`, `Día ${i + 1}`, `Jour ${i + 1}`);
+
+  return <ItineraryGallery days={days} imageFor={imageFor} dayLabel={dayLabel} />;
+}
+
+// ─── Horizontal gallery ─────────────────────────────────────────────────────
+
+type Day = {
+  icon: React.ComponentType<{ className?: string }>;
+  titlePt: string; titleEn: string; titleEs: string; titleFr: string;
+  descPt: string; descEn: string; descEs: string; descFr: string;
+};
+
+function ItineraryGallery({
+  days, imageFor, dayLabel,
+}: { days: Day[]; imageFor: (i: number) => string; dayLabel: (i: number) => string }) {
+  const { t } = useLanguage();
+  const sectionRef = useRef<HTMLElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const progressRef = useRef<HTMLSpanElement>(null);
+  const cardRefs = useRef<(HTMLElement | null)[]>([]);
+  const distRef = useRef(0);
+
+  const [pinned, setPinned] = useState(false);
+  const [sectionHeight, setSectionHeight] = useState<number>();
+  const [active, setActive] = useState(0);
+
+  // Pinned, scroll-driven gallery on large screens (unless the visitor asked for less motion)
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px) and (prefers-reduced-motion: no-preference)');
+    const update = () => setPinned(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  // How far the track has to travel sideways
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const measure = () => {
+      if (pinned) {
+        distRef.current = Math.max(0, track.scrollWidth - window.innerWidth);
+        setSectionHeight(distRef.current + window.innerHeight);
+      } else {
+        distRef.current = Math.max(0, track.scrollWidth - track.clientWidth);
+        setSectionHeight(undefined);
+        track.style.transform = '';
+      }
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(track);
+    window.addEventListener('resize', measure);
+    return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
+  }, [pinned]);
+
+  // Anchors: the focus point slides from the first card's centre to the last one's
+  const anchors = useCallback(() => {
+    const cards = cardRefs.current.filter(Boolean) as HTMLElement[];
+    const first = cards[0], last = cards[cards.length - 1];
+    if (!first || !last) return null;
+    const L = first.offsetLeft + first.offsetWidth / 2;
+    const R = last.offsetLeft + last.offsetWidth / 2 - distRef.current;
+    return { L, R, cards };
+  }, []);
+
+  // Scroll → track position, card focus and parallax (written straight to the DOM)
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    let raf = 0;
+
+    const apply = () => {
+      raf = 0;
+      const d = distRef.current;
+      let p = 0;
+      if (pinned) {
+        const top = sectionRef.current!.getBoundingClientRect().top;
+        p = d > 0 ? Math.min(1, Math.max(0, -top / d)) : 0;
+        track.style.transform = `translate3d(${-p * d}px,0,0)`;
+      } else {
+        p = d > 0 ? track.scrollLeft / d : 0;
+      }
+      const shift = p * d;
+      if (progressRef.current) progressRef.current.style.transform = `scaleX(${p})`;
+
+      const a = anchors();
+      if (!a) return;
+      const ref = a.L + (a.R - a.L) * p;
+      const vw = window.innerWidth;
+      let best = 0, bestDist = Infinity;
+      a.cards.forEach((card, i) => {
+        const center = card.offsetLeft + card.offsetWidth / 2 - shift;
+        const off = (center - ref) / vw;
+        card.style.setProperty('--off', off.toFixed(4));
+        card.style.setProperty('--dist', Math.min(Math.abs(off) * 1.6, 1).toFixed(4));
+        if (Math.abs(center - ref) < bestDist) { bestDist = Math.abs(center - ref); best = i; }
+      });
+      setActive(prev => (prev === best ? prev : best));
+    };
+
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(apply); };
+    apply();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    track.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', onScroll);
+      track.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [pinned, anchors, sectionHeight]);
+
+  // Jump to a given day
+  const goTo = (i: number) => {
+    const a = anchors();
+    if (!a) return;
+    const card = a.cards[i];
+    const d = distRef.current;
+    const c = card.offsetLeft + card.offsetWidth / 2;
+    const p = Math.min(1, Math.max(0, (c - a.L) / (d + a.R - a.L || 1)));
+    if (pinned) {
+      const top = sectionRef.current!.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top: top + p * d, behavior: 'smooth' });
+    } else {
+      trackRef.current?.scrollTo({ left: p * d, behavior: 'smooth' });
+    }
+  };
+
   return (
-    <section id="itinerary" className="py-20 bg-background">
-      <div className="container mx-auto px-4">
-        <div className="text-center mb-16 animate-fade-in-up">
-          <div className="flex items-center justify-center gap-3 mb-4">
-            <span className="text-primary text-2xl">■</span>
-            <h2 className="section-title">
-              {t('Roteiro Principal - 10 Dias', 'Main Itinerary - 10 Days', 'Itinerario Principal - 10 Días', 'Itinéraire Principal - 10 Jours')}
+    <section
+      id="itinerary"
+      ref={sectionRef}
+      className="relative bg-abyss text-white"
+      style={{ height: pinned && sectionHeight ? `${sectionHeight}px` : undefined }}
+    >
+      <div className={cn('flex flex-col overflow-hidden', pinned ? 'sticky top-0 h-screen justify-center pb-6 pt-24' : 'py-24')}>
+        {/* Header */}
+        <div className="container mb-8 flex flex-col gap-5 md:flex-row md:items-end md:justify-between lg:mb-10">
+          <div className="max-w-2xl">
+            <h2 className="font-display text-[clamp(2.25rem,4.4vw,3.75rem)] font-extrabold leading-[1] tracking-[-0.03em]">
+              {t('Seu roteiro, dia a dia', 'Your trip, day by day', 'Tu viaje, día a día', 'Votre séjour, jour après jour')}
             </h2>
-            <span className="text-primary text-2xl">■</span>
+            <p className="mt-4 max-w-lg text-lg leading-relaxed text-white/70">
+              {t(
+                'Ilhas, cachoeiras, Paraty e dias livres na praia. Um ritmo pensado para aproveitar sem pressa.',
+                'Islands, waterfalls, Paraty and free beach days. A pace designed to enjoy it all without rushing.',
+                'Islas, cascadas, Paraty y días libres en la playa. Un ritmo pensado para disfrutar sin prisa.',
+                'Îles, cascades, Paraty et journées libres à la plage. Un rythme pensé pour profiter sans se presser.'
+              )}
+            </p>
           </div>
-          <p className="section-subtitle">
-            {t(
-              'Uma jornada cuidadosamente planejada para você viver o melhor de Angra dos Reis',
-              'A carefully planned journey to experience the best of Angra dos Reis',
-              'Un viaje cuidadosamente planificado para vivir lo mejor de Angra dos Reis',
-              'Un voyage soigneusement planifié pour vivre le meilleur d\'Angra dos Reis'
-            )}
+          <p className="hidden items-baseline gap-2 font-display font-extrabold tabular-nums md:flex" aria-live="polite">
+            <span key={active} className="animate-fade-in-up text-6xl leading-none text-secondary">
+              {String(active + 1).padStart(2, '0')}
+            </span>
+            <span className="text-xl text-white/40">/ {days.length}</span>
           </p>
         </div>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-7xl mx-auto">
-          {days.map((day, index) => {
+        {/* Track */}
+        <div
+          ref={trackRef}
+          className={cn(
+            'flex gap-5 will-change-transform lg:gap-7',
+            pinned
+              ? 'w-max'
+              : 'no-scrollbar snap-x snap-mandatory overflow-x-auto scroll-px-5 md:scroll-px-8'
+          )}
+          style={{ paddingInline: 'max(1.25rem, calc((100vw - 1400px) / 2 + 2.5rem))' }}
+        >
+          {days.map((day, i) => {
             const Icon = day.icon;
-            const imageSrc = dayImages[index] ?? STATIC_IMAGES[index];
             return (
-              <Card
-                key={index}
-                className="group relative overflow-hidden hover-lift cursor-pointer border-primary/20"
+              <article
+                key={i}
+                ref={el => (cardRefs.current[i] = el)}
+                className="group relative h-[min(62vh,36rem)] w-[80vw] shrink-0 snap-center overflow-hidden rounded-3xl bg-white/5 sm:w-[60vw] lg:w-[min(30rem,34vw)]"
+                style={{
+                  transform: 'scale(calc(1 - var(--dist, 0) * 0.07))',
+                  opacity: 'calc(1 - var(--dist, 0) * 0.45)',
+                }}
               >
-                <div className="relative h-64 overflow-hidden">
-                  <img
-                    src={imageSrc}
-                    alt={`Day ${index + 1}`}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-transparent" />
-                  
-                  {/* Day Number Badge */}
-                  <div className="absolute top-4 left-4 bg-primary text-white rounded-full w-12 h-12 flex items-center justify-center font-bold text-lg shadow-lg">
-                    {index + 1}
-                  </div>
-                </div>
+                <img
+                  src={imageFor(i)}
+                  alt=""
+                  loading={i < 3 ? 'eager' : 'lazy'}
+                  className="absolute inset-0 h-full w-full object-cover"
+                  style={{ transform: 'translate3d(calc(var(--off, 0) * -14%), 0, 0) scale(1.28)' }}
+                />
+                <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-abyss via-abyss/30 to-transparent" />
 
-                <div className="p-6">
-                  <div className="flex items-center gap-2 mb-3">
-                    <Icon className="w-5 h-5 text-primary" />
-                    <h3 className="font-semibold text-lg">
-                      {t(day.titlePt, day.titleEn, day.titleEs, day.titleFr)}
-                    </h3>
-                  </div>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
+                <span className="absolute left-5 top-5 inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 text-sm font-semibold backdrop-blur-md">
+                  <Icon className="h-4 w-4 text-secondary" aria-hidden="true" />
+                  {dayLabel(i)}
+                </span>
+
+                <div className="absolute inset-x-0 bottom-0 p-6 md:p-7">
+                  <h3 className="font-display text-[1.65rem] font-extrabold leading-[1.05] tracking-[-0.02em] md:text-3xl">
+                    {t(day.titlePt, day.titleEn, day.titleEs, day.titleFr)}
+                  </h3>
+                  <p className="mt-3 line-clamp-3 text-[15px] leading-relaxed text-white/75">
                     {t(day.descPt, day.descEn, day.descEs, day.descFr)}
                   </p>
                 </div>
-              </Card>
+              </article>
             );
           })}
+
+          {/* Closing card */}
+          <div className="flex h-[min(62vh,36rem)] w-[80vw] shrink-0 snap-center flex-col justify-end rounded-3xl bg-secondary p-7 text-abyss sm:w-[60vw] lg:w-[min(26rem,30vw)] md:p-9">
+            <p className="font-display text-3xl font-extrabold leading-[1.05] tracking-[-0.02em] md:text-4xl">
+              {t(
+                'Hospedagem, motorista e passeios de lancha já estão incluídos.',
+                'Accommodation, driver and boat tours are already included.',
+                'Alojamiento, chofer y paseos en lancha ya están incluidos.',
+                'Hébergement, chauffeur et sorties en bateau sont déjà inclus.'
+              )}
+            </p>
+            <a
+              href="#packages"
+              className="mt-8 inline-flex items-center justify-center rounded-full bg-abyss px-7 py-3.5 text-[15px] font-semibold text-white transition-transform duration-300 hover:-translate-y-0.5"
+            >
+              {t('Ver pacotes e valores', 'See packages and prices', 'Ver paquetes y precios', 'Voir forfaits et tarifs')}
+            </a>
+          </div>
         </div>
 
-        <div className="text-center mt-16">
-          <p className="text-xl md:text-2xl font-semibold gradient-text italic">
-            {t(
-              '"Angra dos Reis é mais do que um destino — é uma memória que fica."',
-              '"Angra dos Reis is more than a destination — it\'s a memory that stays."',
-              '"Angra dos Reis es más que un destino — es una memoria que perdura."',
-              '"Angra dos Reis est plus qu\'une destination — c\'est un souvenir qui reste."'
-            )}
-          </p>
+        {/* Progress + day picker */}
+        <div className="container mt-8 lg:mt-10">
+          <div className="relative h-px w-full bg-white/15">
+            <span ref={progressRef} className="absolute inset-0 origin-left bg-secondary" style={{ transform: 'scaleX(0)' }} />
+          </div>
+          <ol className="mt-4 flex justify-between gap-1">
+            {days.map((day, i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  onClick={() => goTo(i)}
+                  aria-label={`${dayLabel(i)}: ${t(day.titlePt, day.titleEn, day.titleEs, day.titleFr)}`}
+                  aria-current={i === active ? 'step' : undefined}
+                  className={cn(
+                    'rounded-full px-2 py-1 text-sm font-semibold tabular-nums transition-colors duration-300',
+                    i === active ? 'text-secondary' : 'text-white/40 hover:text-white'
+                  )}
+                >
+                  {String(i + 1).padStart(2, '0')}
+                </button>
+              </li>
+            ))}
+          </ol>
         </div>
       </div>
     </section>

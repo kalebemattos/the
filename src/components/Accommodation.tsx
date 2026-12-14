@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
+import { Wifi, Snowflake, Tv, Speaker, Car } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { accommodations, type AccommodationData } from '@/data/accommodations';
 import { HouseCard } from './accommodation/HouseCard';
 import { HouseDetailModal } from './accommodation/HouseDetailModal';
+import { Reveal } from './Reveal';
 import { supabase } from '@/integrations/supabase/client';
 
 export function Accommodation() {
@@ -12,7 +14,6 @@ export function Accommodation() {
 
   useEffect(() => {
     const fetchCovers = async () => {
-      // Busca todas as galerias das casas de uma vez
       const { data: galleries } = await supabase
         .from('galleries')
         .select('id, house_id')
@@ -20,7 +21,7 @@ export function Accommodation() {
 
       if (!galleries?.length) return;
 
-      // Para cada galeria, busca a primeira imagem (a capa)
+      // First image of each house gallery is its cover
       const results = await Promise.all(
         galleries.map(async (gallery) => {
           const { data: imgs } = await supabase
@@ -41,54 +42,67 @@ export function Accommodation() {
     fetchCovers();
   }, []);
 
+  const shared = [
+    { icon: Wifi, label: 'Wi-Fi' },
+    { icon: Snowflake, label: t('Ar-condicionado', 'Air conditioning', 'Aire acondicionado', 'Climatisation') },
+    { icon: Tv, label: 'Smart TV' },
+    { icon: Speaker, label: 'Alexa' },
+    { icon: Car, label: t('Garagem privativa', 'Private garage', 'Garaje privado', 'Garage privé') },
+  ];
+
   return (
-    <section id="accommodation" className="py-20 bg-muted">
-      <div className="container mx-auto px-4">
-        <div className="text-center mb-12 animate-fade-in-up">
-          <div className="flex items-center justify-center gap-3 mb-4">
-            <span className="text-primary text-2xl">■</span>
-            <h2 className="section-title">
-              {t('Hospedagem', 'Accommodation', 'Alojamiento', 'Hébergement')}
+    <section id="accommodation" className="relative bg-background py-24 md:py-32">
+      <div className="container">
+        <div className="mb-12 grid gap-6 md:mb-16 md:grid-cols-12 md:items-end md:gap-10">
+          <Reveal className="md:col-span-7">
+            <h2 className="font-display text-[clamp(2.25rem,4.6vw,4rem)] font-extrabold leading-[1] tracking-[-0.03em] text-abyss">
+              {t(
+                'Quatro casas, uma para cada estilo de viagem',
+                'Four houses, one for every way to travel',
+                'Cuatro casas, una para cada estilo de viaje',
+                'Quatre maisons, une pour chaque façon de voyager'
+              )}
             </h2>
-            <span className="text-primary text-2xl">■</span>
-          </div>
-          <p className="text-muted-foreground max-w-2xl mx-auto">
-            {t(
-              'Escolha entre 4 acomodações exclusivas, cada uma com seu charme único e conforto incomparável.',
-              'Choose from 4 exclusive accommodations, each with its unique charm and unmatched comfort.',
-              'Elija entre 4 alojamientos exclusivos, cada uno con su encanto único y confort incomparable.',
-              'Choisissez parmi 4 hébergements exclusifs, chacun avec son charme unique et son confort incomparable.'
-            )}
-          </p>
+          </Reveal>
+          <Reveal className="md:col-span-5" delay={120}>
+            <p className="max-w-md text-lg leading-relaxed text-muted-foreground">
+              {t(
+                'Hidromassagem na varanda, piscina privativa ou sacada com vista no andar de cima. Escolha a sua e nós cuidamos do resto.',
+                'A hot tub on the balcony, a private pool or an upstairs balcony with a view. Pick yours and we take care of the rest.',
+                'Jacuzzi en el balcón, piscina privada o balcón con vista en el piso superior. Elige la tuya y nosotros nos ocupamos del resto.',
+                "Jacuzzi sur le balcon, piscine privée ou balcon avec vue à l'étage. Choisissez la vôtre, nous nous occupons du reste."
+              )}
+            </p>
+          </Reveal>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl mx-auto items-stretch">
+        {/* Mobile: swipeable row · md: 2 columns · lg: 4 columns */}
+        <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-2 md:mx-0 md:grid md:grid-cols-2 md:gap-6 md:overflow-visible md:px-0 lg:grid-cols-4">
           {accommodations.map((house, index) => (
-            <div
-              key={house.id}
-              className="animate-fade-in-up"
-              style={{ animationDelay: `${index * 100}ms` }}
-            >
+            <Reveal key={house.id} delay={index * 110} className="w-[78%] shrink-0 snap-start sm:w-[55%] md:w-auto">
               <HouseCard
                 house={{ ...house, coverImage: coverImages[house.id] ?? house.coverImage }}
                 onViewDetails={setSelectedHouse}
               />
-            </div>
+            </Reveal>
           ))}
         </div>
 
-        <div className="mt-12 text-center">
-          <div className="bg-gradient-ocean p-6 rounded-xl text-white max-w-3xl mx-auto">
-            <p className="text-lg font-semibold italic">
-              {t(
-                '"Conforto, privacidade e vista para o mar — o refúgio perfeito em Angra."',
-                '"Comfort, privacy, and ocean views — the perfect retreat in Angra."',
-                '"Comodidad, privacidad y vista al mar — el refugio perfecto en Angra."',
-                '"Confort, intimité et vue sur la mer — la retraite parfaite à Angra."'
-              )}
+        <Reveal delay={150} className="mt-14 md:mt-20">
+          <div className="flex flex-col gap-4 rounded-2xl bg-muted px-6 py-6 md:flex-row md:items-center md:gap-10 md:px-8">
+            <p className="shrink-0 font-display text-lg font-bold text-abyss">
+              {t('Em todas as casas', 'In every house', 'En todas las casas', 'Dans toutes les maisons')}
             </p>
+            <ul className="flex flex-wrap gap-x-8 gap-y-3">
+              {shared.map(({ icon: Icon, label }) => (
+                <li key={label} className="flex items-center gap-2.5 text-[15px] text-abyss/80">
+                  <Icon className="h-[18px] w-[18px] text-accent" aria-hidden="true" />
+                  {label}
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
+        </Reveal>
       </div>
 
       <HouseDetailModal
