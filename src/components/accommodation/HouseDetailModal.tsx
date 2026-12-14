@@ -200,7 +200,7 @@ export function HouseDetailModal({ house, open, onClose }: HouseDetailModalProps
             <Button
               className="flex-1 bg-primary hover:bg-primary/90"
               onClick={() => {
-                if (house) sessionStorage.setItem('preselected_house', house.id);
+                if (house) window.dispatchEvent(new CustomEvent('preselect-house', { detail: house.id }));
                 onClose();
                 setTimeout(() => {
                   document.getElementById('packages')?.scrollIntoView({ behavior: 'smooth' });

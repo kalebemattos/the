@@ -27,6 +27,7 @@ const KEY_LABELS: Record<string, string> = {
   wise_iban: 'IBAN (Wise)',
   wise_bic: 'BIC / SWIFT (Wise)',
   wise_account_name: 'Nome do beneficiário (Wise)',
+  wise_payment_link: 'Link de Pagamento Wise (cartão) — opcional',
 };
 
 const CONFIG_GROUPS = [
@@ -41,8 +42,8 @@ const CONFIG_GROUPS = [
   },
   {
     title: 'Pagamento — Wise',
-    description: 'IBAN da sua conta Wise em EUR. Exibido no site quando o cliente escolhe transferência bancária.',
-    keys: ['wise_iban', 'wise_bic', 'wise_account_name'],
+    description: 'IBAN da sua conta Wise em EUR. Cole também o Payment Link da Wise para habilitar pagamento por cartão.',
+    keys: ['wise_iban', 'wise_bic', 'wise_account_name', 'wise_payment_link'],
   },
   {
     title: 'Roteiro',

@@ -9,13 +9,14 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { format, eachDayOfInterval, parseISO } from 'date-fns';
+import { format, addDays, parseISO, startOfDay } from 'date-fns';
+import { ptBR, enUS, es, fr } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import {
   Users, Check, Euro, Calendar as CalendarIcon, Home,
   Waves, Bath, Sofa, ChevronRight, ChevronLeft,
   Wind, Mountain, Fish, Binoculars, Anchor, Car, Star, Loader2,
-  Landmark, CreditCard, Copy, CheckCircle2,
+  Landmark, CreditCard, Copy, CheckCircle2, ExternalLink,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
@@ -133,30 +134,27 @@ const included = [
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export function Packages() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const calendarLocale = { pt: ptBR, en: enUS, es, fr }[language];
 
   // Wizard state
   const [step, setStep] = useState(1);
   const [checkInDate, setCheckInDate] = useState<Date>();
   const [selectedPeople, setSelectedPeople] = useState<number>(2);
-  const [selectedHouse, setSelectedHouse] = useState<string>(() => {
-    const pre = sessionStorage.getItem('preselected_house');
-    if (pre) { sessionStorage.removeItem('preselected_house'); return pre; }
-    return 'casa-101';
-  });
+  const [selectedHouse, setSelectedHouse] = useState<string>('casa-101');
   const [selectedExtras, setSelectedExtras] = useState<string[]>([]);
   const [extraQty, setExtraQty] = useState<Record<string, number>>({});
 
   // Form
   const [form, setForm] = useState({ name: '', email: '', phone: '' });
   const [submitting, setSubmitting] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<'bank_transfer' | 'card'>('bank_transfer');
   const [wiseModalOpen, setWiseModalOpen] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [wiseConfig, setWiseConfig] = useState({ iban: '', bic: '', accountName: '' });
+  const [wiseConfig, setWiseConfig] = useState({ iban: '', bic: '', accountName: '', paymentLink: '' });
 
   // Supabase data
   const [coverImages, setCoverImages] = useState<Record<string, string>>({});
+  const [sectionVisible, setSectionVisible] = useState(false);
   const [occupiedRanges, setOccupiedRanges] = useState<{ houseId: string; start: Date; end: Date }[]>([]);
 
   useEffect(() => {
@@ -188,11 +186,32 @@ export function Packages() {
     })();
   }, []);
 
+  useEffect(() => {
+    const el = document.getElementById('packages');
+    if (!el) return;
+    const obs = new IntersectionObserver(([entry]) => setSectionVisible(entry.isIntersecting), { threshold: 0.05 });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  // "Reservar" button inside a house's detail modal pre-selects that house
+  useEffect(() => {
+    const onPreselect = (e: Event) => {
+      const houseId = (e as CustomEvent<string>).detail;
+      if (!houses.some(h => h.id === houseId)) return;
+      setSelectedHouse(houseId);
+      setCheckInDate(undefined);
+      setStep(3);
+    };
+    window.addEventListener('preselect-house', onPreselect);
+    return () => window.removeEventListener('preselect-house', onPreselect);
+  }, []);
+
   // Fetch Wise config from site_config
   useEffect(() => {
     supabase.from('site_config')
       .select('key, value')
-      .in('key', ['wise_iban', 'wise_bic', 'wise_account_name'])
+      .in('key', ['wise_iban', 'wise_bic', 'wise_account_name', 'wise_payment_link'])
       .then(({ data }) => {
         if (data?.length) {
           const cfg: Record<string, string> = {};
@@ -201,6 +220,7 @@ export function Packages() {
             iban: cfg.wise_iban ?? '',
             bic: cfg.wise_bic ?? '',
             accountName: cfg.wise_account_name ?? 'The Best of Angra',
+            paymentLink: cfg.wise_payment_link ?? '',
           });
         }
       });
@@ -235,29 +255,36 @@ export function Packages() {
     setSelectedExtras(prev => (prev.includes(extraId) ? prev : [...prev, extraId]));
   };
 
-  // Is a date occupied for the selected house?
-  const isDateOccupied = (date: Date) =>
-    occupiedRanges.some(r => r.houseId === selectedHouse && date >= r.start && date < r.end);
+  const STAY_DAYS = 10;
 
-  // All occupied dates for all houses (for step 1, before house is selected)
-  const allOccupiedDates = (() => {
-    const allDates: Date[] = [];
-    occupiedRanges.forEach(r => {
-      try {
-        eachDayOfInterval({ start: r.start, end: r.end }).forEach(d => allDates.push(d));
-      } catch {}
-    });
-    return allDates;
-  })();
+  // Does a 10-day stay starting on `date` overlap any confirmed booking of `houseId`?
+  const stayConflicts = (houseId: string, date: Date) => {
+    const stayStart = startOfDay(date);
+    const stayEnd = addDays(stayStart, STAY_DAYS);
+    return occupiedRanges.some(
+      r => r.houseId === houseId && stayStart < r.end && stayEnd > r.start
+    );
+  };
 
-  // Check if selected house is busy on chosen date
-  const houseConflict = checkInDate && occupiedRanges.some(
-    r => r.houseId === selectedHouse && checkInDate >= r.start && checkInDate < r.end
-  );
+  const houseConflict = !!checkInDate && stayConflicts(selectedHouse, checkInDate);
+  const canAdvance = step !== 3 || (!!checkInDate && !houseConflict);
+
+  const goNext = () => {
+    if (!canAdvance) {
+      toast.error(t('Escolha uma data de check-in disponível para esta casa.', 'Choose an available check-in date for this house.', 'Elija una fecha de check-in disponible para esta casa.', 'Choisissez une date d\'arrivée disponible pour cette maison.'));
+      return;
+    }
+    setStep(s => Math.min(TOTAL_STEPS, s + 1));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) { toast.error(t('Nome obrigatório', 'Name required', 'Nombre requerido', 'Nom requis')); return; }
+    if (!checkInDate || houseConflict) {
+      toast.error(t('Escolha uma data de check-in disponível.', 'Choose an available check-in date.', 'Elija una fecha de check-in disponible.', 'Choisissez une date d\'arrivée disponible.'));
+      setStep(3);
+      return;
+    }
 
     setSubmitting(true);
 
@@ -268,11 +295,10 @@ export function Packages() {
       return `${t(ex.namePt, ex.nameEn, ex.nameEs, ex.nameFr)} (${qty}x) €${getExtraPrice(id)}`;
     }).filter(Boolean).join(', ');
 
-    const message = `Pacote ${selectedPeople}px · ${selectedHouseData?.name} · Check-in: ${checkInDate ? format(checkInDate, 'dd/MM/yyyy') : 'a definir'} · Total: €${totalPrice}${extrasText ? ' · Extras: ' + extrasText : ''}`;
+    const message = `Pacote ${selectedPeople}px · ${selectedHouseData?.name} · Check-in: ${format(checkInDate, 'dd/MM/yyyy')} · Check-out: ${format(addDays(checkInDate, STAY_DAYS), 'dd/MM/yyyy')} · Total: €${totalPrice}${extrasText ? ' · Extras: ' + extrasText : ''}`;
 
-    // Save lead to contacts table
-    try {
-      await supabase.from('contacts').insert({
+    // Save lead to contacts table (supabase-js returns errors instead of throwing)
+    const { error: insertError } = await supabase.from('contacts').insert({
         name: form.name,
         email: form.email || null,
         phone: form.phone || null,
@@ -282,51 +308,31 @@ export function Packages() {
         message,
         status: 'new',
       });
-    } catch {}
 
-    // ── Bank transfer (Wise) ─────────────────────────────────────────────────
-    if (paymentMethod === 'bank_transfer') {
-      toast.success(t('Pré-reserva registrada!', 'Pre-booking registered!', '¡Pre-reserva registrada!', 'Pré-réservation enregistrée!'));
-      setWiseModalOpen(true);
+    if (insertError) {
+      console.error('Erro ao salvar pré-reserva:', insertError);
+      toast.error(t(
+        'Não conseguimos registrar sua pré-reserva. Tente novamente ou fale conosco pelo WhatsApp.',
+        'We could not register your pre-booking. Please try again or contact us on WhatsApp.',
+        'No pudimos registrar su pre-reserva. Inténtelo de nuevo o contáctenos por WhatsApp.',
+        'Nous n\'avons pas pu enregistrer votre pré-réservation. Réessayez ou contactez-nous sur WhatsApp.'
+      ));
       setSubmitting(false);
       return;
     }
 
-    // ── Card (Stripe) ────────────────────────────────────────────────────────
-    try {
-      const description = `The Best of Angra — ${selectedPeople}px · ${selectedHouseData?.name}${checkInDate ? ' · ' + format(checkInDate, 'dd/MM/yyyy') : ''}`;
-      const { data, error } = await supabase.functions.invoke('create-checkout', {
-        body: {
-          amountEur: totalPrice,
-          customerName: form.name,
-          customerEmail: form.email || undefined,
-          description,
-          origin: window.location.origin,
-          metadata: {
-            house: selectedHouse,
-            people: String(selectedPeople),
-            checkIn: checkInDate ? format(checkInDate, 'yyyy-MM-dd') : '',
-            extras: extrasText || '',
-            phone: form.phone || '',
-          },
-        },
-      });
-      if (error || !data?.url) throw new Error(error?.message ?? 'Sem URL de pagamento');
-      toast.success(t('Redirecionando para pagamento seguro...', 'Redirecting to secure payment...', 'Redirigiendo al pago seguro...', 'Redirection vers le paiement sécurisé...'));
-      window.location.href = data.url;
-    } catch (err) {
-      console.error(err);
-      toast.error(t('Erro ao gerar link de pagamento. Tente novamente.', 'Error generating payment link. Please try again.', 'Error al generar el enlace de pago. Inténtelo de nuevo.', 'Erreur lors de la génération du lien de paiement. Réessayez.'));
-      setSubmitting(false);
-    }
+    // ── Wise (bank transfer or payment link) ─────────────────────────────────
+    toast.success(t('Pré-reserva registrada!', 'Pre-booking registered!', '¡Pre-reserva registrada!', 'Pré-réservation enregistrée!'));
+    setWiseModalOpen(true);
+    setSubmitting(false);
   };
 
   // ─── Step labels ──────────────────────────────────────────────────────────
 
   const stepLabels = [
-    t('Quando?', 'When?', '¿Cuándo?', 'Quand?'),
     t('Pessoas', 'People', 'Personas', 'Personnes'),
     t('Casa', 'House', 'Casa', 'Maison'),
+    t('Quando?', 'When?', '¿Cuándo?', 'Quand?'),
     t('Extras', 'Extras', 'Extras', 'Extras'),
     t('Resumo', 'Summary', 'Resumen', 'Résumé'),
   ];
@@ -381,9 +387,9 @@ export function Packages() {
           {/* ── Mini summary bar ── */}
           {step > 1 && (
             <div className="flex flex-wrap gap-2 mb-5 px-4 py-3 bg-muted/40 rounded-xl text-sm border border-border">
-              {checkInDate && <span className="bg-background px-2 py-0.5 rounded-md border text-xs">{format(checkInDate, 'dd/MM/yyyy')}</span>}
-              {step > 2 && <span className="bg-background px-2 py-0.5 rounded-md border text-xs">{selectedPeople} {t('pessoas', 'people', 'personas', 'personnes')} · €{selectedPackage.price}</span>}
-              {step > 3 && <span className="bg-background px-2 py-0.5 rounded-md border text-xs">{selectedHouseData?.name}</span>}
+              <span className="bg-background px-2 py-0.5 rounded-md border text-xs">{selectedPeople} {selectedPeople === 1 ? t('pessoa', 'person', 'persona', 'personne') : t('pessoas', 'people', 'personas', 'personnes')} · €{selectedPackage.price}</span>
+              {step > 2 && <span className="bg-background px-2 py-0.5 rounded-md border text-xs">{selectedHouseData?.name}</span>}
+              {step > 3 && checkInDate && <span className="bg-background px-2 py-0.5 rounded-md border text-xs">{format(checkInDate, 'dd/MM/yyyy')} → {format(addDays(checkInDate, STAY_DAYS), 'dd/MM/yyyy')}</span>}
               {step > 4 && selectedExtras.length > 0 && <span className="bg-background px-2 py-0.5 rounded-md border text-xs">+{selectedExtras.length} extras</span>}
               <span className="ml-auto font-bold text-primary">€{totalPrice}</span>
             </div>
@@ -392,21 +398,27 @@ export function Packages() {
           {/* ══════════════════════════════════════════════════════
               STEP 1 — Data
           ══════════════════════════════════════════════════════ */}
-          {step === 1 && (
+          {step === 3 && (
             <Card className="p-8 border-primary/20 animate-fade-in-up">
               <h3 className="text-xl font-semibold mb-2 flex items-center gap-2">
                 <CalendarIcon className="w-6 h-6 text-primary" />
                 {t('Quando você quer vir?', 'When do you want to come?', '¿Cuándo quieres venir?', 'Quand voulez-vous venir?')}
               </h3>
               <p className="text-sm text-muted-foreground mb-6">
-                {t('Selecione a data de check-in. O pacote é de 10 dias.', 'Select your check-in date. The package is 10 days.', 'Seleccione la fecha de check-in. El paquete es de 10 días.', 'Sélectionnez la date d\'arrivée. Le forfait dure 10 jours.')}
+                {t(
+                  `Datas disponíveis para a ${selectedHouseData?.name}. O pacote é de 10 dias — datas em cinza já estão ocupadas.`,
+                  `Available dates for ${selectedHouseData?.name}. The package is 10 days — greyed-out dates are already taken.`,
+                  `Fechas disponibles para la ${selectedHouseData?.name}. El paquete es de 10 días — las fechas en gris ya están ocupadas.`,
+                  `Dates disponibles pour la ${selectedHouseData?.name}. Le forfait dure 10 jours — les dates grisées sont déjà prises.`
+                )}
               </p>
               <div className="flex justify-center">
                 <Calendar
                   mode="single"
+                  locale={calendarLocale}
                   selected={checkInDate}
                   onSelect={setCheckInDate}
-                  disabled={(date) => date < new Date()}
+                  disabled={(date) => date < startOfDay(addDays(new Date(), 1)) || stayConflicts(selectedHouse, date)}
                   className="rounded-xl border border-border p-3 pointer-events-auto"
                 />
               </div>
@@ -415,7 +427,7 @@ export function Packages() {
                   <p className="text-sm text-muted-foreground">
                     {t('Check-in:', 'Check-in:', 'Check-in:', 'Arrivée:')} <span className="font-semibold text-foreground">{format(checkInDate, 'dd/MM/yyyy')}</span>
                     {' · '}
-                    {t('Check-out:', 'Check-out:', 'Check-out:', 'Départ:')} <span className="font-semibold text-foreground">{format(new Date(checkInDate.getTime() + 10 * 86400000), 'dd/MM/yyyy')}</span>
+                    {t('Check-out:', 'Check-out:', 'Check-out:', 'Départ:')} <span className="font-semibold text-foreground">{format(addDays(checkInDate, STAY_DAYS), 'dd/MM/yyyy')}</span>
                   </p>
                 </div>
               )}
@@ -425,7 +437,7 @@ export function Packages() {
           {/* ══════════════════════════════════════════════════════
               STEP 2 — Pessoas
           ══════════════════════════════════════════════════════ */}
-          {step === 2 && (
+          {step === 1 && (
             <Card className="p-8 border-primary/20 animate-fade-in-up">
               <h3 className="text-xl font-semibold mb-2 flex items-center gap-2">
                 <Users className="w-6 h-6 text-primary" />
@@ -438,7 +450,7 @@ export function Packages() {
                 {packages.map((pkg) => (
                   <button
                     key={pkg.people}
-                    onClick={() => { setSelectedPeople(pkg.people); setTimeout(() => setStep(3), 280); }}
+                    onClick={() => { setSelectedPeople(pkg.people); setTimeout(() => setStep(2), 280); }}
                     className={cn(
                       'p-5 rounded-xl border-2 transition-all hover:scale-105 active:scale-95',
                       selectedPeople === pkg.people ? 'border-primary bg-primary/10 shadow-md' : 'border-border hover:border-primary/50'
@@ -458,7 +470,7 @@ export function Packages() {
           {/* ══════════════════════════════════════════════════════
               STEP 3 — Casa
           ══════════════════════════════════════════════════════ */}
-          {step === 3 && (
+          {step === 2 && (
             <Card className="p-8 border-secondary/20 animate-fade-in-up">
               <h3 className="text-xl font-semibold mb-2 flex items-center gap-2">
                 <Home className="w-6 h-6 text-secondary" />
@@ -471,13 +483,13 @@ export function Packages() {
                 {houses.map((house) => {
                   const IconComponent = house.icon;
                   const isSelected = selectedHouse === house.id;
-                  const busy = checkInDate && occupiedRanges.some(
-                    r => r.houseId === house.id && checkInDate >= r.start && checkInDate < r.end
-                  );
+                  const busy = !!checkInDate && stayConflicts(house.id, checkInDate);
                   return (
                     <button
                       key={house.id}
-                      onClick={() => { setSelectedHouse(house.id); setTimeout(() => setStep(4), 280); }}
+                      onClick={() => { setSelectedHouse(house.id);
+                        if (checkInDate && stayConflicts(house.id, checkInDate)) setCheckInDate(undefined);
+                        setTimeout(() => setStep(3), 280); }}
                       className={cn(
                         'rounded-xl border-2 transition-all hover:scale-[1.02] active:scale-[0.98] text-left overflow-hidden',
                         isSelected ? 'border-secondary shadow-md' : 'border-border hover:border-secondary/50'
@@ -713,59 +725,18 @@ export function Packages() {
                     />
                   </div>
                   {/* Payment method selector */}
-                  <div className="space-y-2 pt-1">
-                    <p className="text-xs text-white/70 font-medium uppercase tracking-wide">
-                      {t('Forma de pagamento', 'Payment method', 'Método de pago', 'Mode de paiement')}
-                    </p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setPaymentMethod('bank_transfer')}
-                        className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border text-xs font-medium transition-all ${
-                          paymentMethod === 'bank_transfer'
-                            ? 'bg-white text-primary border-white shadow-md'
-                            : 'bg-white/10 text-white/70 border-white/20 hover:bg-white/20'
-                        }`}
-                      >
-                        <Landmark className="w-5 h-5" />
-                        {t('Transferência', 'Bank Transfer', 'Transferencia', 'Virement')}
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${paymentMethod === 'bank_transfer' ? 'bg-green-100 text-green-700' : 'bg-white/10 text-white/50'}`}>
-                          {t('Sem taxas extras', 'No extra fees', 'Sin cargos extra', 'Sans frais')}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPaymentMethod('card')}
-                        className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border text-xs font-medium transition-all ${
-                          paymentMethod === 'card'
-                            ? 'bg-white text-primary border-white shadow-md'
-                            : 'bg-white/10 text-white/70 border-white/20 hover:bg-white/20'
-                        }`}
-                      >
-                        <CreditCard className="w-5 h-5" />
-                        {t('Cartão', 'Credit Card', 'Tarjeta', 'Carte')}
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${paymentMethod === 'card' ? 'bg-orange-100 text-orange-700' : 'bg-white/10 text-white/50'}`}>
-                          {t('+2,9% Stripe', '+2.9% Stripe', '+2,9% Stripe', '+2,9% Stripe')}
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-
                   <Button
                     type="submit"
                     disabled={submitting}
                     size="lg"
-                    className="w-full bg-white text-primary hover:bg-white/90 py-6 text-lg font-bold shadow-elegant hover:scale-105 active:scale-95 transition-all"
+                    className="w-full h-auto whitespace-normal bg-white text-primary hover:bg-white/90 py-4 text-base sm:text-lg font-bold shadow-elegant hover:scale-105 active:scale-95 transition-all"
                   >
                     {submitting && <Loader2 className="w-5 h-5 animate-spin mr-2" />}
-                    {paymentMethod === 'bank_transfer'
-                      ? t(`Reservar e ver dados de pagamento`, `Reserve & see payment details`, `Reservar y ver datos de pago`, `Réserver et voir les détails`)
-                      : t(`Pagar €${totalPrice} com Cartão`, `Pay €${totalPrice} by Card`, `Pagar €${totalPrice} con Tarjeta`, `Payer €${totalPrice} par Carte`)} →
+                    <Landmark className="w-5 h-5 mr-2" />
+                    {t('Reservar e ver dados de pagamento', 'Reserve & see payment details', 'Reservar y ver datos de pago', 'Réserver et voir les détails')} →
                   </Button>
                   <p className="text-xs text-white/60 text-center">
-                    {paymentMethod === 'bank_transfer'
-                      ? t('Transferência bancária SEPA — gratuita para clientes europeus.', 'SEPA bank transfer — free for European clients.', 'Transferencia bancaria SEPA — gratuita para clientes europeos.', 'Virement bancaire SEPA — gratuit pour les clients européens.')
-                      : t('Pagamento seguro via Stripe.', 'Secure payment via Stripe.', 'Pago seguro a través de Stripe.', 'Paiement sécurisé via Stripe.')}
+                    {t('Transferência bancária SEPA via Wise — sem taxas para clientes europeus.', 'SEPA bank transfer via Wise — no extra fees for European clients.', 'Transferencia SEPA vía Wise — sin cargos para clientes europeos.', 'Virement SEPA via Wise — sans frais pour les clients européens.')}
                   </p>
                 </form>
               </Card>
@@ -785,7 +756,8 @@ export function Packages() {
             </Button>
             {step < TOTAL_STEPS && (
               <Button
-                onClick={() => setStep(s => Math.min(TOTAL_STEPS, s + 1))}
+                onClick={goNext}
+                disabled={!canAdvance}
                 className="gap-2 bg-primary text-white hover:bg-primary/90 active:scale-95"
               >
                 {step === 4
@@ -799,14 +771,14 @@ export function Packages() {
       </div>
 
       {/* ── Sticky price bar (mobile) ── */}
-      {step > 1 && (
+      {step > 1 && sectionVisible && (
         <div className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-background/95 backdrop-blur border-t border-border px-4 py-3 flex items-center justify-between shadow-lg">
           <div>
             <p className="text-xs text-muted-foreground">{t('Total estimado', 'Estimated total', 'Total estimado', 'Total estimé')}</p>
             <p className="text-xl font-bold text-primary">€{totalPrice}</p>
           </div>
           {step < TOTAL_STEPS ? (
-            <Button size="sm" onClick={() => setStep(s => Math.min(TOTAL_STEPS, s + 1))} className="bg-primary text-white gap-1">
+            <Button size="sm" onClick={goNext} disabled={!canAdvance} className="bg-primary text-white gap-1">
               {step === 4 ? t('Ver Resumo', 'See Summary', 'Ver Resumen', 'Voir le Résumé') : t('Próximo', 'Next', 'Siguiente', 'Suivant')}
               <ChevronRight className="w-4 h-4" />
             </Button>
@@ -824,28 +796,40 @@ export function Packages() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Landmark className="h-5 w-5 text-primary" />
-              {t('Dados para Transferência Bancária', 'Bank Transfer Details', 'Datos de Transferencia Bancaria', 'Coordonnées bancaires')}
+              {wiseConfig.iban
+                ? t('Dados para Transferência Bancária', 'Bank Transfer Details', 'Datos de Transferencia Bancaria', 'Coordonnées bancaires')
+                : t('Pré-reserva registrada', 'Pre-booking registered', 'Pre-reserva registrada', 'Pré-réservation enregistrée')}
             </DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4 py-2">
-            <p className="text-sm text-muted-foreground">
+            {!wiseConfig.iban && (
+              <p className="text-sm rounded-lg bg-amber-50 border border-amber-200 text-amber-800 p-3">
+                {t(
+                  'Sua pré-reserva foi registrada. Envie-nos uma mensagem no WhatsApp e passaremos os dados bancários para o pagamento.',
+                  'Your pre-booking is registered. Send us a WhatsApp message and we will share the bank details for payment.',
+                  'Su pre-reserva está registrada. Envíenos un mensaje por WhatsApp y le pasaremos los datos bancarios para el pago.',
+                  'Votre pré-réservation est enregistrée. Envoyez-nous un message WhatsApp et nous vous transmettrons les coordonnées bancaires.'
+                )}
+              </p>
+            )}
+            {wiseConfig.iban && <p className="text-sm text-muted-foreground">
               {t(
                 'Faça uma transferência SEPA com os dados abaixo. Após o envio, nos mande o comprovante pelo WhatsApp para confirmarmos a reserva.',
                 'Make a SEPA transfer using the details below. After sending, share the receipt on WhatsApp to confirm your booking.',
                 'Realiza una transferencia SEPA con los datos a continuación. Tras el envío, comparte el comprobante por WhatsApp para confirmar la reserva.',
                 'Effectuez un virement SEPA avec les coordonnées ci-dessous. Après l\'envoi, partagez le reçu sur WhatsApp pour confirmer votre réservation.',
               )}
-            </p>
+            </p>}
 
             {/* Bank details rows */}
             {[
-              { label: 'Beneficiário', value: wiseConfig.accountName || 'The Best of Angra' },
-              { label: 'IBAN', value: wiseConfig.iban || '— configure em Configurações —', copy: !!wiseConfig.iban },
-              { label: 'BIC / SWIFT', value: wiseConfig.bic || '— configure em Configurações —', copy: !!wiseConfig.bic },
+              { label: t('Beneficiário', 'Beneficiary', 'Beneficiario', 'Bénéficiaire'), value: wiseConfig.accountName || 'The Best of Angra' },
+              ...(wiseConfig.iban ? [{ label: 'IBAN', value: wiseConfig.iban, copy: true }] : []),
+              ...(wiseConfig.bic ? [{ label: 'BIC / SWIFT', value: wiseConfig.bic, copy: true }] : []),
               { label: t('Valor', 'Amount', 'Monto', 'Montant'), value: `€ ${totalPrice}`, highlight: true },
               { label: t('Referência', 'Reference', 'Referencia', 'Référence'), value: `${form.name} — The Best of Angra`, copy: true },
-            ].map(row => (
+            ].map((row: { label: string; value: string; copy?: boolean; highlight?: boolean }) => (
               <div key={row.label} className={`flex items-center justify-between gap-3 p-3 rounded-lg ${row.highlight ? 'bg-primary/10 border border-primary/20' : 'bg-muted/60'}`}>
                 <div className="min-w-0">
                   <p className="text-xs text-muted-foreground">{row.label}</p>
@@ -871,20 +855,33 @@ export function Packages() {
 
             <a
               href={`https://wa.me/5524999999999?text=${encodeURIComponent(
-                t(
-                  `Olá! Acabei de fazer a transferência para a reserva.\nNome: ${form.name}\nTotal: €${totalPrice}\nCasa: ${selectedHouseData?.name}\nCheck-in: ${checkInDate ? format(checkInDate, 'dd/MM/yyyy') : 'a definir'}`,
-                  `Hi! I just made the bank transfer for the booking.\nName: ${form.name}\nTotal: €${totalPrice}\nHouse: ${selectedHouseData?.name}\nCheck-in: ${checkInDate ? format(checkInDate, 'dd/MM/yyyy') : 'TBD'}`,
-                  `¡Hola! Acabo de realizar la transferencia para la reserva.\nNombre: ${form.name}\nTotal: €${totalPrice}\nCasa: ${selectedHouseData?.name}\nCheck-in: ${checkInDate ? format(checkInDate, 'dd/MM/yyyy') : 'a definir'}`,
-                  `Bonjour! Je viens d'effectuer le virement pour la réservation.\nNom: ${form.name}\nTotal: €${totalPrice}\nMaison: ${selectedHouseData?.name}\nCheck-in: ${checkInDate ? format(checkInDate, 'dd/MM/yyyy') : 'à définir'}`,
-                )
+                (wiseConfig.iban
+                  ? t('Olá! Acabei de fazer a transferência para a reserva.', 'Hi! I just made the bank transfer for the booking.', '¡Hola! Acabo de realizar la transferencia para la reserva.', 'Bonjour! Je viens d\'effectuer le virement pour la réservation.')
+                  : t('Olá! Fiz uma pré-reserva e gostaria dos dados para pagamento.', 'Hi! I made a pre-booking and would like the payment details.', '¡Hola! Hice una pre-reserva y quisiera los datos para el pago.', 'Bonjour! J\'ai fait une pré-réservation et je voudrais les coordonnées de paiement.'))
+                + `\n${t('Nome', 'Name', 'Nombre', 'Nom')}: ${form.name}\nTotal: €${totalPrice}\n${t('Casa', 'House', 'Casa', 'Maison')}: ${selectedHouseData?.name}\nCheck-in: ${checkInDate ? format(checkInDate, 'dd/MM/yyyy') : ''}`
               )}`}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-green-500 hover:bg-green-600 text-white font-semibold text-sm transition-colors"
             >
               <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-              {t('Enviar comprovante no WhatsApp', 'Send receipt on WhatsApp', 'Enviar comprobante por WhatsApp', 'Envoyer le reçu sur WhatsApp')}
+              {wiseConfig.iban
+                ? t('Enviar comprovante no WhatsApp', 'Send receipt on WhatsApp', 'Enviar comprobante por WhatsApp', 'Envoyer le reçu sur WhatsApp')
+                : t('Pedir dados de pagamento no WhatsApp', 'Ask for payment details on WhatsApp', 'Pedir datos de pago por WhatsApp', 'Demander les coordonnées sur WhatsApp')}
             </a>
+
+            {wiseConfig.paymentLink && (
+              <a
+                href={wiseConfig.paymentLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary font-semibold text-sm transition-colors border border-primary/20"
+              >
+                <CreditCard className="w-4 h-4" />
+                {t('Pagar com cartão via Wise', 'Pay by card via Wise', 'Pagar con tarjeta vía Wise', 'Payer par carte via Wise')}
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
           </div>
         </DialogContent>
       </Dialog>
