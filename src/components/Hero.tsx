@@ -1,12 +1,33 @@
+import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Button } from '@/components/ui/button';
 import { ChevronDown } from 'lucide-react';
-import heroImage from '@/assets/hero-angra.jpg';
-import logo from '@/assets/logo.png';
+import logo from '@/assets/logo-web.png';
 import { LanguageToggle } from './LanguageToggle';
 
 export function Hero() {
   const { t } = useLanguage();
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  // Vertical video on phones / portrait screens, landscape crop on desktop
+  const [isPortrait] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-aspect-ratio: 1/1)').matches
+  );
+  const variant = isPortrait ? 'mobile' : 'desktop';
+  const poster = `/videos/hero-botinas-${variant}.jpg`;
+
+  // No video for "reduce motion" or data-saver users: they keep the still image
+  const [playVideo] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    return !reduceMotion && !saveData;
+  });
+
+  useEffect(() => {
+    // Some mobile browsers ignore autoplay until play() is called explicitly
+    videoRef.current?.play().catch(() => {});
+  }, []);
 
   const scrollToSection = (id: string) => {
     const element = document.getElementById(id);
@@ -15,11 +36,22 @@ export function Hero() {
 
   return (
     <section className="relative h-screen w-full overflow-hidden">
-      {/* Background Image */}
-      <div 
-        className="absolute inset-0 bg-cover bg-center"
-        style={{ backgroundImage: `url(${heroImage})` }}
-      >
+      {/* Background video — Ilhas Botinas loop */}
+      <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${poster})` }}>
+        {playVideo && (
+          <video
+            ref={videoRef}
+            className="absolute inset-0 w-full h-full object-cover"
+            src={`/videos/hero-botinas-${variant}.mp4`}
+            poster={poster}
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="auto"
+            aria-hidden="true"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-hero" />
       </div>
 
